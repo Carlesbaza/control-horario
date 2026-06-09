@@ -2,10 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import * as XLSX from "xlsx";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 export default function AdminPage() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState({
+  empleados: 0,
+  horas: 0,
+  fichajes: 0,
+  abiertos: 0,
+});
 
   // 🔐 PROTECCIÓN + INICIO
   useEffect(() => {
@@ -81,10 +90,46 @@ export default function AdminPage() {
         horas: totalHoras.toFixed(2),
       };
     });
+    let horasEmpresa = 0;
+let fichajesAbiertos = 0;
 
-    setUsers(usersWithStats);
+entries.forEach((e) => {
+  if (!e.clock_out) {
+    fichajesAbiertos++;
+    return;
   }
 
+  const entrada = new Date(e.clock_in);
+  const salida = new Date(e.clock_out);
+
+  horasEmpresa +=
+    (salida - entrada) /
+    (1000 * 60 * 60);
+});
+
+setStats({
+  empleados: profiles.length,
+  horas: horasEmpresa,
+  fichajes: entries.length,
+  abiertos: fichajesAbiertos,
+});
+    setUsers(usersWithStats);
+  }
+async function cambiarRol(userId, nuevoRol) {
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      role: nuevoRol,
+    })
+    .eq("id", userId);
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  await loadData();
+}
   // ⏳ loading
   if (loading) {
     return (
@@ -93,7 +138,58 @@ export default function AdminPage() {
       </div>
     );
   }
+  function exportarExcel() {
+  const datos = users.map((u) => ({
+    Email: u.email,
+    Rol: u.role,
+    Horas: u.horas,
+    Fichajes: u.fichajes,
+  }));
 
+  const hoja = XLSX.utils.json_to_sheet(datos);
+
+  const libro = XLSX.utils.book_new();
+
+  XLSX.utils.book_append_sheet(
+    libro,
+    hoja,
+    "Empleados"
+  );
+
+  XLSX.writeFile(
+    libro,
+    "empleados.xlsx"
+  );
+}
+
+function exportarPDF() {
+  const doc = new jsPDF();
+
+  doc.setFontSize(18);
+  doc.text(
+    "Informe de Empleados",
+    14,
+    20
+  );
+
+  autoTable(doc, {
+    startY: 30,
+    head: [
+      ["Email", "Rol", "Horas", "Fichajes"],
+    ],
+    body: users.map((u) => [
+      u.email,
+      u.role,
+      u.horas,
+      u.fichajes,
+    ]),
+  });
+
+  doc.save("empleados.pdf");
+}
+const ranking = [...users].sort(
+  (a, b) => Number(b.horas) - Number(a.horas)
+);
   return (
     <div
       style={{
@@ -110,7 +206,133 @@ export default function AdminPage() {
       >
         👨‍💼 Panel Administrador
       </h1>
+      <div
+  style={{
+    marginBottom: "20px",
+  }}
+>
+  <button
+    onClick={() => (window.location.href = "/")}
+    style={{
+      padding: "10px 15px",
+      borderRadius: "8px",
+      border: "1px solid #ccc",
+      cursor: "pointer",
+    }}
+  >
+    🏠 Volver al Inicio
+  </button>
+</div>
+      <div
+  style={{
+    display: "flex",
+    gap: "10px",
+    marginBottom: "20px",
+    flexWrap: "wrap",
+  }}
+>
+  <button
+    onClick={exportarExcel}
+    style={{
+      padding: "10px 15px",
+      borderRadius: "8px",
+      cursor: "pointer",
+    }}
+  >
+    📊 Exportar Excel
+  </button>
 
+  <button
+    onClick={exportarPDF}
+    style={{
+      padding: "10px 15px",
+      borderRadius: "8px",
+      cursor: "pointer",
+    }}
+  >
+    📄 Exportar PDF
+  </button>
+</div>
+<div
+  style={{
+    display: "flex",
+    gap: "20px",
+    flexWrap: "wrap",
+    marginBottom: "30px",
+  }}
+>
+  <div
+    style={{
+      border: "1px solid #ddd",
+      borderRadius: "10px",
+      padding: "20px",
+      minWidth: "180px",
+    }}
+  >
+    <h3>👥 Empleados</h3>
+    <p>{stats.empleados}</p>
+  </div>
+
+  <div
+    style={{
+      border: "1px solid #ddd",
+      borderRadius: "10px",
+      padding: "20px",
+      minWidth: "180px",
+    }}
+  >
+    <h3>⏱ Horas Empresa</h3>
+    <p>{stats.horas.toFixed(2)} h</p>
+  </div>
+
+  <div
+    style={{
+      border: "1px solid #ddd",
+      borderRadius: "10px",
+      padding: "20px",
+      minWidth: "180px",
+    }}
+  >
+    <h3>📋 Fichajes</h3>
+    <p>{stats.fichajes}</p>
+  </div>
+
+  <div
+    style={{
+      border: "1px solid #ddd",
+      borderRadius: "10px",
+      padding: "20px",
+      minWidth: "180px",
+    }}
+  >
+    <h3>🟢 Abiertos</h3>
+    <p>{stats.abiertos}</p>
+  </div>
+</div>
+<h2
+  style={{
+    marginBottom: "20px",
+    marginTop: "30px",
+  }}
+>
+  🏆 Ranking de empleados
+</h2>
+
+<div style={{ marginBottom: "40px" }}>
+  {ranking.map((u, index) => (
+    <div
+      key={u.id}
+      style={{
+        padding: "12px",
+        border: "1px solid #ddd",
+        borderRadius: "8px",
+        marginBottom: "10px",
+      }}
+    >
+      #{index + 1} - {u.email} — {u.horas} h
+    </div>
+  ))}
+</div>
       {users.map((u) => (
         <div
           key={u.id}
@@ -140,8 +362,24 @@ export default function AdminPage() {
           </p>
 
           <p>
-            <strong>Fichajes:</strong> {u.fichajes}
-          </p>
+  <strong>Fichajes:</strong> {u.fichajes}
+</p>
+
+{u.role === "employee" && (
+  <div style={{ marginTop: "15px" }}>
+    <button
+      onClick={() => cambiarRol(u.id, "admin")}
+      style={{
+        padding: "8px 12px",
+        borderRadius: "6px",
+        border: "1px solid #ccc",
+        cursor: "pointer",
+      }}
+    >
+      👑 Hacer Admin
+    </button>
+  </div>
+)}
         </div>
       ))}
 

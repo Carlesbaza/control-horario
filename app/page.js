@@ -141,10 +141,74 @@ export default function Home() {
     setMessage("Salida registrada ✔");
     loadEntries(user);
   }
-
+    async function logout() {
+      await supabase.auth.signOut();
+      window.location.href = "/login";
+    }
   return (
     <div style={{ padding: 20 }}>
-      <h1>Control Horario</h1>
+      <div
+  style={{
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: "20px",
+    paddingBottom: "10px",
+    borderBottom: "1px solid #ddd",
+    flexWrap: "wrap",
+    gap: "10px",
+  }}
+>
+  <h1>⏱ Control Horario</h1>
+
+  <div
+    style={{
+      display: "flex",
+      gap: "10px",
+      flexWrap: "wrap",
+    }}
+  >
+    <button
+      onClick={() => (window.location.href = "/")}
+      style={{
+        padding: "8px 12px",
+        borderRadius: "6px",
+        border: "1px solid #ccc",
+        cursor: "pointer",
+      }}
+    >
+      🏠 Inicio
+    </button>
+
+    {role === "admin" && (
+      <button
+        onClick={() => (window.location.href = "/admin")}
+        style={{
+          padding: "8px 12px",
+          borderRadius: "6px",
+          border: "1px solid #ccc",
+          cursor: "pointer",
+        }}
+      >
+        👨‍💼 Admin
+      </button>
+    )}
+
+    <button
+      onClick={logout}
+      style={{
+        padding: "8px 12px",
+        borderRadius: "6px",
+        border: "1px solid #ccc",
+        backgroundColor: "#dc2626",
+        color: "white",
+        cursor: "pointer",
+      }}
+    >
+      🚪 Cerrar sesión
+    </button>
+  </div>
+</div>
 
       {user ? (
         <>
