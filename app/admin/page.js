@@ -9,12 +9,14 @@ import autoTable from "jspdf-autotable";
 export default function AdminPage() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
   const [stats, setStats] = useState({
   empleados: 0,
   horas: 0,
   fichajes: 0,
   abiertos: 0,
 });
+
 
   // 🔐 PROTECCIÓN + INICIO
   useEffect(() => {
@@ -53,6 +55,7 @@ export default function AdminPage() {
   async function loadData() {
     const { data: profiles, error: profilesError } =
       await supabase.from("profiles").select("*");
+      console.log(profiles);
 
     if (profilesError) {
       console.error(profilesError);
@@ -190,6 +193,14 @@ function exportarPDF() {
 const ranking = [...users].sort(
   (a, b) => Number(b.horas) - Number(a.horas)
 );
+const filteredUsers = users.filter((u) =>
+  `${u.employee_id} ${u.name} ${u.lastname} ${u.email}`
+    .toLowerCase()
+    .includes(search.toLowerCase())
+);
+console.log("search:", search);
+console.log("filteredUsers:", filteredUsers.length);
+console.log(users[0]);
   return (
     <div
       style={{
@@ -253,6 +264,19 @@ const ranking = [...users].sort(
     📄 Exportar PDF
   </button>
 </div>
+<input
+  type="text"
+  placeholder="🔍 Buscar empleado..."
+  value={search}
+  onChange={(e) => setSearch(e.target.value)}
+  style={{
+    width: "100%",
+    padding: "10px",
+    borderRadius: "8px",
+    border: "1px solid #ccc",
+    marginBottom: "20px",
+  }}
+/>
 <div
   style={{
     display: "flex",
@@ -329,11 +353,12 @@ const ranking = [...users].sort(
         marginBottom: "10px",
       }}
     >
-      #{index + 1} - {u.email} — {u.horas} h
+      #{index + 1} - {u.employee_id} · {u.name} {u.lastname} — {u.horas} h 
     </div>
   ))}
 </div>
-      {users.map((u) => (
+      {filteredUsers.map((u) => (
+        
         <div
           key={u.id}
           style={{
@@ -345,13 +370,20 @@ const ranking = [...users].sort(
           }}
         >
           <h2
-            style={{
-              fontSize: "20px",
-              marginBottom: "15px",
-            }}
-          >
-            {u.email}
-          </h2>
+  style={{
+    fontSize: "20px",
+    marginBottom: "15px",
+  }}
+>
+  {u.employee_id} · {u.name} {u.lastname}
+</h2>
+<p style={{ marginBottom: "8px" }}>
+  <strong>Email:</strong> {u.email}
+</p>
+
+<p style={{ marginBottom: "8px" }}>
+  <strong>Departamento:</strong> {u.department}
+</p>
 
           <p style={{ marginBottom: "8px" }}>
             <strong>Rol:</strong> {u.role}
@@ -364,7 +396,21 @@ const ranking = [...users].sort(
           <p>
   <strong>Fichajes:</strong> {u.fichajes}
 </p>
-
+<button
+  onClick={() =>
+    (window.location.href =
+      `/admin/empleado/${u.id}`)
+  }
+  style={{
+    marginTop: "10px",
+    padding: "8px 12px",
+    borderRadius: "6px",
+    border: "1px solid #ccc",
+    cursor: "pointer",
+  }}
+>
+  📋 Ver historial
+</button>
 {u.role === "employee" && (
   <div style={{ marginTop: "15px" }}>
     <button
