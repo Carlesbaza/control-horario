@@ -17,6 +17,19 @@ export default function AdminPage() {
   abiertos: 0,
 });
 
+  const [showNewEmployee, setShowNewEmployee] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createMessage, setCreateMessage] = useState("");
+  const [newEmployee, setNewEmployee] = useState({
+    email: "",
+    password: "",
+    name: "",
+    lastname: "",
+    employee_id: "",
+    department: "",
+    role: "employee",
+  });
+
 
   // 📊 CARGAR DATOS
   async function loadData() {
@@ -118,6 +131,45 @@ export default function AdminPage() {
 
     checkUser();
   }, []);
+
+async function crearEmpleado(e) {
+  e.preventDefault();
+
+  setCreating(true);
+  setCreateMessage("");
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData?.session?.access_token;
+
+  const res = await fetch("/api/admin/create-employee", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(newEmployee),
+  });
+
+  const result = await res.json();
+  setCreating(false);
+
+  if (!res.ok) {
+    setCreateMessage("Error: " + result.error);
+    return;
+  }
+
+  setCreateMessage("Empleado creado ✔");
+  setNewEmployee({
+    email: "",
+    password: "",
+    name: "",
+    lastname: "",
+    employee_id: "",
+    department: "",
+    role: "employee",
+  });
+  await loadData();
+}
 
 async function cambiarRol(userId, nuevoRol) {
   const { error } = await supabase
@@ -264,7 +316,124 @@ console.log(users[0]);
   >
     📄 Exportar PDF
   </button>
+
+  <button
+    onClick={() => {
+      setShowNewEmployee((v) => !v);
+      setCreateMessage("");
+    }}
+    style={{
+      padding: "10px 15px",
+      borderRadius: "8px",
+      cursor: "pointer",
+    }}
+  >
+    ➕ Nuevo empleado
+  </button>
 </div>
+
+{showNewEmployee && (
+  <form
+    onSubmit={crearEmpleado}
+    style={{
+      display: "flex",
+      flexDirection: "column",
+      gap: "10px",
+      border: "1px solid #ddd",
+      borderRadius: "10px",
+      padding: "20px",
+      marginBottom: "20px",
+      maxWidth: "400px",
+    }}
+  >
+    <h3 style={{ marginBottom: "5px" }}>➕ Nuevo empleado</h3>
+
+    <input
+      type="email"
+      required
+      placeholder="Email"
+      value={newEmployee.email}
+      onChange={(e) =>
+        setNewEmployee({ ...newEmployee, email: e.target.value })
+      }
+      style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
+    />
+
+    <input
+      type="password"
+      required
+      minLength={6}
+      placeholder="Contraseña temporal"
+      value={newEmployee.password}
+      onChange={(e) =>
+        setNewEmployee({ ...newEmployee, password: e.target.value })
+      }
+      style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
+    />
+
+    <input
+      placeholder="Nombre"
+      value={newEmployee.name}
+      onChange={(e) =>
+        setNewEmployee({ ...newEmployee, name: e.target.value })
+      }
+      style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
+    />
+
+    <input
+      placeholder="Apellidos"
+      value={newEmployee.lastname}
+      onChange={(e) =>
+        setNewEmployee({ ...newEmployee, lastname: e.target.value })
+      }
+      style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
+    />
+
+    <input
+      placeholder="ID de empleado"
+      value={newEmployee.employee_id}
+      onChange={(e) =>
+        setNewEmployee({ ...newEmployee, employee_id: e.target.value })
+      }
+      style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
+    />
+
+    <input
+      placeholder="Departamento"
+      value={newEmployee.department}
+      onChange={(e) =>
+        setNewEmployee({ ...newEmployee, department: e.target.value })
+      }
+      style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
+    />
+
+    <select
+      value={newEmployee.role}
+      onChange={(e) =>
+        setNewEmployee({ ...newEmployee, role: e.target.value })
+      }
+      style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
+    >
+      <option value="employee">Empleado</option>
+      <option value="admin">Admin</option>
+    </select>
+
+    <button
+      type="submit"
+      disabled={creating}
+      style={{
+        padding: "10px 15px",
+        borderRadius: "8px",
+        cursor: creating ? "default" : "pointer",
+      }}
+    >
+      {creating ? "Creando..." : "Crear empleado"}
+    </button>
+
+    {createMessage && <p>{createMessage}</p>}
+  </form>
+)}
+
 <input
   type="text"
   placeholder="🔍 Buscar empleado..."
