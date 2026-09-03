@@ -6,6 +6,15 @@ import { supabase } from "../../../../lib/supabase";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
+const cardStyle = {
+  border: "1px solid #ddd",
+  padding: "20px",
+  marginBottom: "15px",
+  borderRadius: "12px",
+  backgroundColor: "#fafafa",
+  boxShadow: "0 2px 6px rgba(0,0,0,0.05)",
+};
+
 export default function HistorialEmpleado() {
   const { id } = useParams();
 
@@ -13,6 +22,12 @@ export default function HistorialEmpleado() {
   const [employee, setEmployee] = useState(null);
   const [fechaInicio, setFechaInicio] = useState("");
 const [fechaFin, setFechaFin] = useState("");
+const [editingId, setEditingId] = useState(null);
+const [editClockIn, setEditClockIn] =
+  useState("");
+
+const [editClockOut, setEditClockOut] =
+  useState("");
   useEffect(() => {
   if (id) {
     cargarFichajes();
@@ -103,6 +118,37 @@ const promedio =
   entriesFiltrados.length > 0
     ? totalHoras / entriesFiltrados.length
     : 0;
+    const resumenMensual = {};
+
+entries.forEach((e) => {
+  if (!e.clock_out) return;
+
+  const fecha = new Date(e.clock_in);
+
+  const clave =
+    fecha.getFullYear() +
+    "-" +
+    String(
+      fecha.getMonth() + 1
+    ).padStart(2, "0");
+
+  const inicio = new Date(e.clock_in);
+  const fin = new Date(e.clock_out);
+
+  const horas =
+    (fin - inicio) /
+    (1000 * 60 * 60);
+
+  if (!resumenMensual[clave]) {
+    resumenMensual[clave] = {
+      horas: 0,
+      fichajes: 0,
+    };
+  }
+
+  resumenMensual[clave].horas += horas;
+  resumenMensual[clave].fichajes++;
+});
     function exportarPDF() {
   const doc = new jsPDF();
 
@@ -160,6 +206,24 @@ const promedio =
     `${employee.employee_id}_historial.pdf`
   );
 }
+async function guardarCambios(entryId) {
+  const { error } = await supabase
+    .from("time_entries")
+    .update({
+      clock_in: editClockIn,
+      clock_out: editClockOut || null,
+    })
+    .eq("id", entryId)
+    .select();
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  setEditingId(null);
+  await cargarFichajes();
+}
   return (
     
     <div style={{ padding: "20px" }}>
@@ -173,6 +237,7 @@ const promedio =
     borderRadius: "8px",
     cursor: "pointer",
   }}
+  
 >
   ⬅ Volver al panel
 </button>
@@ -270,17 +335,54 @@ const promedio =
     Limpiar filtros
   </button>
 </div>
+<h2
+  style={{
+    marginTop: "30px",
+    marginBottom: "15px",
+  }}
+>
+  📅 Resumen mensual
+</h2>
+
+{Object.entries(resumenMensual)
+  .sort((a, b) =>
+    b[0].localeCompare(a[0])
+  )
+  .map(([mes, datos]) => (
+    <div
+      key={mes}
+      style={cardStyle}
+    >
+      <p>
+      <strong>
+  {new Date(
+    mes + "-01"
+  ).toLocaleDateString("es-ES", {
+    month: "long",
+    year: "numeric",
+  })}
+</strong>
+      </p>
+
+     <p>
+  ⏱ <strong>
+    {datos.horas.toFixed(2)} h
+  </strong>
+</p>
+
+<p>
+  📋 <strong>
+    {datos.fichajes}
+  </strong> fichajes
+</p>
+    </div>
+  ))}
       <hr />
 
       {entriesFiltrados.map((e) => (
         <div
           key={e.id}
-          style={{
-            border: "1px solid #ddd",
-            padding: "15px",
-            marginBottom: "10px",
-            borderRadius: "8px",
-          }}
+          style={cardStyle}
         >
           <p>
   <strong>Fecha:</strong>{" "}
@@ -306,6 +408,93 @@ const promedio =
     e.clock_out
   )} h
 </p>
+{editingId === e.id && (
+  <div
+    style={{
+      marginTop: "15px",
+      padding: "15px",
+      border: "1px solid #ddd",
+      borderRadius: "8px",
+    }}
+  >
+    <p>Entrada</p>
+
+    <input
+      type="datetime-local"
+      value={editClockIn}
+      onChange={(ev) =>
+        setEditClockIn(
+          ev.target.value
+        )
+      }
+    />
+
+    <p
+      style={{
+        marginTop: "10px",
+      }}
+    >
+      Salida
+    </p>
+
+    <input
+      type="datetime-local"
+      value={editClockOut}
+      onChange={(ev) =>
+        setEditClockOut(
+          ev.target.value
+        )
+      }
+    />
+
+    <div
+      style={{
+        marginTop: "15px",
+        display: "flex",
+        gap: "10px",
+      }}
+    >
+      <button
+        onClick={() =>
+          guardarCambios(e.id)
+        }
+      >
+        💾 Guardar
+      </button>
+
+      <button
+        onClick={() =>
+          setEditingId(null)
+        }
+      >
+        ❌ Cancelar
+      </button>
+    </div>
+  </div>
+)}
+<button
+  onClick={() => {
+    setEditingId(e.id);
+
+    setEditClockIn(
+      e.clock_in.slice(0, 16)
+    );
+
+    setEditClockOut(
+      e.clock_out
+        ? e.clock_out.slice(0, 16)
+        : ""
+    );
+  }}
+  style={{
+    marginTop: "10px",
+    padding: "8px 12px",
+    borderRadius: "6px",
+    cursor: "pointer",
+  }}
+>
+  ✏️ Editar
+</button>
         </div>
       ))}
     </div>
