@@ -20,16 +20,18 @@ export default function Home() {
       const { data } = await supabase.auth.getUser();
       setUser(data.user);
       if (data.user) {
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", data.user.id)
-    .single();
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", data.user.id)
+          .single();
 
-  if (profile) {
-    setRole(profile.role);
-  }
-}
+        if (profile) {
+          setRole(profile.role);
+        }
+
+        loadEntries(data.user);
+      }
     };
 
     getUser();
@@ -90,13 +92,6 @@ export default function Home() {
       setFichajesAbiertos(abiertos);
     }
   }
-
-  // cargar historial cuando hay usuario
-  useEffect(() => {
-    if (user) {
-      loadEntries(user);
-    }
-  }, [user]);
 
   // 🟢 FICHAR ENTRADA
   async function ficharEntrada() {

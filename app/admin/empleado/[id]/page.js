@@ -29,36 +29,60 @@ const [editClockIn, setEditClockIn] =
 const [editClockOut, setEditClockOut] =
   useState("");
   useEffect(() => {
-  if (id) {
-    cargarFichajes();
-  }
-}, [id]);
+    async function cargarFichajes() {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", id)
+        .single();
+
+      setEmployee(profile);
+
+      const { data, error } = await supabase
+        .from("time_entries")
+        .select("*")
+        .eq("user_id", id)
+        .order("clock_in", {
+          ascending: false,
+        });
+
+      if (error) {
+        console.error(error);
+        return;
+      }
+
+      setEntries(data);
+    }
+
+    if (id) {
+      cargarFichajes();
+    }
+  }, [id]);
 
   async function cargarFichajes() {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", id)
+      .single();
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", id)
-    .single();
+    setEmployee(profile);
 
-  setEmployee(profile);
+    const { data, error } = await supabase
+      .from("time_entries")
+      .select("*")
+      .eq("user_id", id)
+      .order("clock_in", {
+        ascending: false,
+      });
 
-  const { data, error } = await supabase
-    .from("time_entries")
-    .select("*")
-    .eq("user_id", id)
-    .order("clock_in", {
-      ascending: false,
-    });
+    if (error) {
+      console.error(error);
+      return;
+    }
 
-  if (error) {
-    console.error(error);
-    return;
+    setEntries(data);
   }
-
-  setEntries(data);
-}
 function calcularHoras(entrada, salida) {
   if (!salida) return "-";
 

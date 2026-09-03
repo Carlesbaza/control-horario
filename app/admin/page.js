@@ -18,39 +18,6 @@ export default function AdminPage() {
 });
 
 
-  // 🔐 PROTECCIÓN + INICIO
-  useEffect(() => {
-    checkUser();
-  }, []);
-
-  async function checkUser() {
-    const { data } = await supabase.auth.getUser();
-    const user = data.user;
-
-    // ❌ no logueado
-    if (!user) {
-      window.location.href = "/login";
-      return;
-    }
-
-    // 🔎 comprobar rol
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .single();
-
-    // ❌ no es admin
-    if (!profile || profile.role !== "admin") {
-      window.location.href = "/";
-      return;
-    }
-
-    // ✅ es admin
-    await loadData();
-    setLoading(false);
-  }
-
   // 📊 CARGAR DATOS
   async function loadData() {
     const { data: profiles, error: profilesError } =
@@ -94,30 +61,64 @@ export default function AdminPage() {
       };
     });
     let horasEmpresa = 0;
-let fichajesAbiertos = 0;
+    let fichajesAbiertos = 0;
 
-entries.forEach((e) => {
-  if (!e.clock_out) {
-    fichajesAbiertos++;
-    return;
-  }
+    entries.forEach((e) => {
+      if (!e.clock_out) {
+        fichajesAbiertos++;
+        return;
+      }
 
-  const entrada = new Date(e.clock_in);
-  const salida = new Date(e.clock_out);
+      const entrada = new Date(e.clock_in);
+      const salida = new Date(e.clock_out);
 
-  horasEmpresa +=
-    (salida - entrada) /
-    (1000 * 60 * 60);
-});
+      horasEmpresa +=
+        (salida - entrada) /
+        (1000 * 60 * 60);
+    });
 
-setStats({
-  empleados: profiles.length,
-  horas: horasEmpresa,
-  fichajes: entries.length,
-  abiertos: fichajesAbiertos,
-});
+    setStats({
+      empleados: profiles.length,
+      horas: horasEmpresa,
+      fichajes: entries.length,
+      abiertos: fichajesAbiertos,
+    });
     setUsers(usersWithStats);
   }
+
+  // 🔐 PROTECCIÓN + INICIO
+  useEffect(() => {
+    async function checkUser() {
+      const { data } = await supabase.auth.getUser();
+      const user = data.user;
+
+      // ❌ no logueado
+      if (!user) {
+        window.location.href = "/login";
+        return;
+      }
+
+      // 🔎 comprobar rol
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single();
+
+      // ❌ no es admin
+      if (!profile || profile.role !== "admin") {
+        window.location.href = "/";
+        return;
+      }
+
+      // ✅ es admin
+      await loadData();
+      setLoading(false);
+    }
+
+    checkUser();
+  }, []);
+
 async function cambiarRol(userId, nuevoRol) {
   const { error } = await supabase
     .from("profiles")
