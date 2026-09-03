@@ -95,6 +95,18 @@ export default function Home() {
 
   // 🟢 FICHAR ENTRADA
   async function ficharEntrada() {
+    const { data: abiertos } = await supabase
+      .from("time_entries")
+      .select("id")
+      .eq("user_id", user.id)
+      .is("clock_out", null)
+      .limit(1);
+
+    if (abiertos && abiertos.length > 0) {
+      setMessage("Ya tienes un fichaje abierto, ficha salida antes de volver a entrar");
+      return;
+    }
+
     const { error } = await supabase.from("time_entries").insert({
       user_id: user.id,
       clock_in: new Date().toISOString(),
