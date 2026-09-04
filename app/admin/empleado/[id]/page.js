@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "../../../../lib/supabase";
+import { horasEntre } from "../../../../lib/time";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -29,34 +30,10 @@ const [editClockIn, setEditClockIn] =
 const [editClockOut, setEditClockOut] =
   useState("");
   useEffect(() => {
-    async function cargarFichajes() {
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", id)
-        .single();
-
-      setEmployee(profile);
-
-      const { data, error } = await supabase
-        .from("time_entries")
-        .select("*")
-        .eq("user_id", id)
-        .order("clock_in", {
-          ascending: false,
-        });
-
-      if (error) {
-        console.error(error);
-        return;
-      }
-
-      setEntries(data);
-    }
-
     if (id) {
       cargarFichajes();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   async function cargarFichajes() {
@@ -85,14 +62,7 @@ const [editClockOut, setEditClockOut] =
   }
 function calcularHoras(entrada, salida) {
   if (!salida) return "-";
-
-  const inicio = new Date(entrada);
-  const fin = new Date(salida);
-
-  return (
-    (fin - inicio) /
-    (1000 * 60 * 60)
-  ).toFixed(2);
+  return horasEntre(entrada, salida).toFixed(2);
 }
 function formatearFecha(fecha) {
   return new Date(fecha)
@@ -123,18 +93,7 @@ function formatearHora(fecha) {
   return true;
 });
 const totalHoras = entriesFiltrados.reduce(
-  (total, e) => {
-    if (!e.clock_out) return total;
-
-    const inicio = new Date(e.clock_in);
-    const fin = new Date(e.clock_out);
-
-    return (
-      total +
-      (fin - inicio) /
-        (1000 * 60 * 60)
-    );
-  },
+  (total, e) => total + horasEntre(e.clock_in, e.clock_out),
   0
 );
 
@@ -156,12 +115,7 @@ entries.forEach((e) => {
       fecha.getMonth() + 1
     ).padStart(2, "0");
 
-  const inicio = new Date(e.clock_in);
-  const fin = new Date(e.clock_out);
-
-  const horas =
-    (fin - inicio) /
-    (1000 * 60 * 60);
+  const horas = horasEntre(e.clock_in, e.clock_out);
 
   if (!resumenMensual[clave]) {
     resumenMensual[clave] = {
@@ -231,6 +185,14 @@ entries.forEach((e) => {
   );
 }
 async function guardarCambios(entryId) {
+  if (
+    editClockOut &&
+    new Date(editClockOut) <= new Date(editClockIn)
+  ) {
+    alert("La salida debe ser posterior a la entrada");
+    return;
+  }
+
   const { error } = await supabase
     .from("time_entries")
     .update({

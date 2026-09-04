@@ -1,13 +1,17 @@
 -- Políticas de Row Level Security para control-horario
 --
--- Cómo aplicarlo: Supabase Dashboard -> SQL Editor -> pegar todo -> Run.
--- Es seguro volver a ejecutarlo (usa "drop policy if exists" / "create or replace").
+-- Este archivo documenta el estado aplicado al proyecto Supabase real
+-- (aplicado como migración "cleanup_rls_policies_and_add_constraints").
+-- Es seguro volver a ejecutarlo a mano: usa "drop policy if exists" /
+-- "create or replace" / "if not exists" en todo.
 --
 -- Qué protege:
 --   - Un empleado normal solo puede ver/editar su propio perfil y sus propios fichajes.
 --   - Un empleado NO puede asignarse a sí mismo (ni a nadie) el rol "admin".
 --   - Un admin puede ver y editar los perfiles y fichajes de todos.
 --   - Nadie puede insertar fichajes a nombre de otro usuario.
+--   - Nadie puede tener dos fichajes abiertos a la vez (índice único).
+--   - Una salida no puede quedar registrada antes que su entrada (check constraint).
 
 -- 1) Función auxiliar: ¿el usuario autenticado es admin?
 -- security definer hace que esta función pueda leer "profiles" sin
@@ -54,15 +58,32 @@ create trigger trg_prevent_role_escalation
   for each row
   execute function public.prevent_role_escalation();
 
+-- 3b) is_admin() y prevent_role_escalation() son SECURITY DEFINER, lo que
+-- por defecto las deja invocables como RPC pública (/rest/v1/rpc/is_admin).
+-- is_admin() la siguen necesitando las políticas de abajo para el rol
+-- "authenticated", así que solo le quitamos acceso a "anon"/"public".
+-- prevent_role_escalation() solo la usa el trigger (ninguna política la
+-- llama), así que se le puede quitar el EXECUTE a todo el mundo.
+revoke execute on function public.is_admin() from public;
+revoke execute on function public.is_admin() from anon;
+grant execute on function public.is_admin() to authenticated;
+
+revoke execute on function public.prevent_role_escalation() from public;
+revoke execute on function public.prevent_role_escalation() from anon;
+revoke execute on function public.prevent_role_escalation() from authenticated;
+
 -- 4) Políticas sobre "profiles"
+-- auth.uid()/is_admin() van envueltos en "(select ...)" para que Postgres
+-- los evalúe una sola vez por consulta y no una vez por fila (recomendación
+-- del linter de Supabase: auth_rls_initplan).
 drop policy if exists "profiles_select" on public.profiles;
 create policy "profiles_select"
   on public.profiles
   for select
   to authenticated
   using (
-    id = auth.uid()
-    or public.is_admin()
+    id = (select auth.uid())
+    or (select public.is_admin())
   );
 
 drop policy if exists "profiles_update" on public.profiles;
@@ -71,12 +92,12 @@ create policy "profiles_update"
   for update
   to authenticated
   using (
-    id = auth.uid()
-    or public.is_admin()
+    id = (select auth.uid())
+    or (select public.is_admin())
   )
   with check (
-    id = auth.uid()
-    or public.is_admin()
+    id = (select auth.uid())
+    or (select public.is_admin())
   );
 
 -- No se define política de INSERT/DELETE a propósito: si tienes un trigger
@@ -91,8 +112,8 @@ create policy "time_entries_select"
   for select
   to authenticated
   using (
-    user_id = auth.uid()
-    or public.is_admin()
+    user_id = (select auth.uid())
+    or (select public.is_admin())
   );
 
 drop policy if exists "time_entries_insert" on public.time_entries;
@@ -101,7 +122,7 @@ create policy "time_entries_insert"
   for insert
   to authenticated
   with check (
-    user_id = auth.uid()
+    user_id = (select auth.uid())
   );
 
 drop policy if exists "time_entries_update" on public.time_entries;
@@ -110,13 +131,29 @@ create policy "time_entries_update"
   for update
   to authenticated
   using (
-    user_id = auth.uid()
-    or public.is_admin()
+    user_id = (select auth.uid())
+    or (select public.is_admin())
   )
   with check (
-    user_id = auth.uid()
-    or public.is_admin()
+    user_id = (select auth.uid())
+    or (select public.is_admin())
   );
 
 -- No hay política de DELETE: nadie puede borrar fichajes (ni admins) desde
 -- el cliente. Si en el futuro quieres permitir borrar, dímelo.
+
+-- 6) Un usuario no puede tener dos fichajes abiertos a la vez. El código
+-- cliente ya comprueba esto antes de insertar, pero esa comprobación por sí
+-- sola tiene una carrera (dos clics/pestañas a la vez); el índice único la
+-- hace imposible también a nivel de base de datos.
+create unique index if not exists time_entries_one_open_per_user
+  on public.time_entries (user_id)
+  where clock_out is null;
+
+-- 7) La salida no puede quedar registrada antes que la entrada (protege
+-- tanto el fichaje normal como la edición manual desde el panel de admin).
+alter table public.time_entries
+  drop constraint if exists time_entries_clock_out_after_clock_in;
+alter table public.time_entries
+  add constraint time_entries_clock_out_after_clock_in
+  check (clock_out is null or clock_out > clock_in);

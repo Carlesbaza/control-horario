@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { horasEntre } from "../lib/time";
 
 export default function Home() {
   const [user, setUser] = useState(null);
@@ -62,9 +63,7 @@ export default function Home() {
         }
 
         const entrada = new Date(e.clock_in);
-        const salida = new Date(e.clock_out);
-
-        const horas = (salida - entrada) / (1000 * 60 * 60);
+        const horas = horasEntre(e.clock_in, e.clock_out);
 
         total += horas;
 
@@ -113,7 +112,11 @@ export default function Home() {
     });
 
     if (error) {
-      setMessage("Error: " + error.message);
+      if (error.code === "23505") {
+        setMessage("Ya tienes un fichaje abierto, ficha salida antes de volver a entrar");
+      } else {
+        setMessage("Error: " + error.message);
+      }
       return;
     }
 
@@ -345,10 +348,7 @@ export default function Home() {
 
                     <strong>⏱ Horas:</strong>{" "}
                     {entrada && salida
-                      ? (
-                          (salida - entrada) /
-                          (1000 * 60 * 60)
-                        ).toFixed(2) + " h"
+                      ? horasEntre(e.clock_in, e.clock_out).toFixed(2) + " h"
                       : "En curso"}
                   </li>
                 );

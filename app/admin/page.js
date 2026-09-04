@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import { horasEntre } from "../../lib/time";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -35,7 +36,6 @@ export default function AdminPage() {
   async function loadData() {
     const { data: profiles, error: profilesError } =
       await supabase.from("profiles").select("*");
-      console.log(profiles);
 
     if (profilesError) {
       console.error(profilesError);
@@ -58,13 +58,7 @@ export default function AdminPage() {
       let totalHoras = 0;
 
       userEntries.forEach((e) => {
-        if (e.clock_in && e.clock_out) {
-          const entrada = new Date(e.clock_in);
-          const salida = new Date(e.clock_out);
-
-          totalHoras +=
-            (salida - entrada) / (1000 * 60 * 60);
-        }
+        totalHoras += horasEntre(e.clock_in, e.clock_out);
       });
 
       return {
@@ -82,12 +76,7 @@ export default function AdminPage() {
         return;
       }
 
-      const entrada = new Date(e.clock_in);
-      const salida = new Date(e.clock_out);
-
-      horasEmpresa +=
-        (salida - entrada) /
-        (1000 * 60 * 60);
+      horasEmpresa += horasEntre(e.clock_in, e.clock_out);
     });
 
     setStats({
@@ -251,9 +240,6 @@ const filteredUsers = users.filter((u) =>
     .toLowerCase()
     .includes(search.toLowerCase())
 );
-console.log("search:", search);
-console.log("filteredUsers:", filteredUsers.length);
-console.log(users[0]);
   return (
     <div
       style={{
