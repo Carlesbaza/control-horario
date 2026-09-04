@@ -157,3 +157,66 @@ alter table public.time_entries
 alter table public.time_entries
   add constraint time_entries_clock_out_after_clock_in
   check (clock_out is null or clock_out > clock_in);
+
+-- 8) Auditoría de ediciones de fichajes (registro de jornada inalterable,
+-- RD-ley 8/2019): cada vez que clock_in o clock_out cambian queda una
+-- fila con quién lo hizo, cuándo, y los valores antes/después. Solo
+-- admins pueden leerla; nadie puede insertar/editar/borrar ahí
+-- directamente, solo el trigger de abajo.
+create table if not exists public.time_entries_audit (
+  id uuid primary key default gen_random_uuid(),
+  time_entry_id uuid not null references public.time_entries(id) on delete cascade,
+  edited_by uuid not null references auth.users(id),
+  edited_at timestamptz not null default now(),
+  old_clock_in timestamp,
+  old_clock_out timestamp,
+  new_clock_in timestamp,
+  new_clock_out timestamp
+);
+
+create index if not exists time_entries_audit_entry_idx
+  on public.time_entries_audit (time_entry_id);
+create index if not exists time_entries_audit_edited_by_idx
+  on public.time_entries_audit (edited_by);
+
+alter table public.time_entries_audit enable row level security;
+
+drop policy if exists "time_entries_audit_select" on public.time_entries_audit;
+create policy "time_entries_audit_select"
+  on public.time_entries_audit
+  for select
+  to authenticated
+  using ((select public.is_admin()));
+
+create or replace function public.log_time_entry_edit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if (new.clock_in is distinct from old.clock_in)
+     or (new.clock_out is distinct from old.clock_out) then
+    insert into public.time_entries_audit (
+      time_entry_id, edited_by,
+      old_clock_in, old_clock_out,
+      new_clock_in, new_clock_out
+    ) values (
+      old.id, auth.uid(),
+      old.clock_in, old.clock_out,
+      new.clock_in, new.clock_out
+    );
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_log_time_entry_edit on public.time_entries;
+create trigger trg_log_time_entry_edit
+  after update on public.time_entries
+  for each row
+  execute function public.log_time_entry_edit();
+
+revoke execute on function public.log_time_entry_edit() from public;
+revoke execute on function public.log_time_entry_edit() from anon;
+revoke execute on function public.log_time_entry_edit() from authenticated;
