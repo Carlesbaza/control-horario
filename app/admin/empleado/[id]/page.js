@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "../../../../lib/supabase";
 import { horasEntre } from "../../../../lib/time";
+import { diasLaborables } from "../../../../lib/absences";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -31,12 +32,29 @@ const [editClockOut, setEditClockOut] =
   useState("");
 const [auditoria, setAuditoria] = useState({});
 const [auditoriaAbierta, setAuditoriaAbierta] = useState(null);
+const [ausencias, setAusencias] = useState([]);
   useEffect(() => {
     if (id) {
       cargarFichajes();
+      cargarAusencias();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  async function cargarAusencias() {
+    const { data, error } = await supabase
+      .from("absences")
+      .select("*")
+      .eq("user_id", id)
+      .order("requested_at", { ascending: false });
+
+    if (error) {
+      console.error(error);
+      return;
+    }
+
+    setAusencias(data);
+  }
 
   async function cargarFichajes() {
     const { data: profile } = await supabase
@@ -138,6 +156,17 @@ const totalHoras = entriesFiltrados.reduce(
   (total, e) => total + horasEntre(e.clock_in, e.clock_out),
   0
 );
+
+const anioActual = new Date().getFullYear();
+const diasVacacionesUsados = ausencias
+  .filter(
+    (a) =>
+      a.type === "vacaciones" &&
+      a.status === "approved" &&
+      new Date(a.start_date).getUTCFullYear() === anioActual
+  )
+  .reduce((total, a) => total + diasLaborables(a.start_date, a.end_date), 0);
+const vacationDaysPerYear = employee?.vacation_days_per_year ?? 22;
 
 const promedio =
   entriesFiltrados.length > 0
@@ -331,6 +360,11 @@ async function guardarCambios(entryId) {
   <p>
     <strong>Promedio:</strong>{" "}
     {promedio.toFixed(2)} h/día
+  </p>
+
+  <p>
+    <strong>Vacaciones:</strong> {diasVacacionesUsados} /{" "}
+    {vacationDaysPerYear} días usados este año
   </p>
 </div>
   </>
