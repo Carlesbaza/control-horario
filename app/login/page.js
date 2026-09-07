@@ -122,6 +122,12 @@ export default function Login() {
       </p>
 
       <p>{message}</p>
+
+      <p style={{ marginTop: 20 }}>
+        <a href="/privacidad" style={{ color: "#2563eb", fontSize: 13 }}>
+          Aviso de privacidad
+        </a>
+      </p>
     </div>
   );
 }

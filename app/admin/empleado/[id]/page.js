@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "../../../../lib/supabase";
 import { horasEntre } from "../../../../lib/time";
+import { diasLaborables } from "../../../../lib/absences";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
@@ -29,12 +30,31 @@ const [editClockIn, setEditClockIn] =
 
 const [editClockOut, setEditClockOut] =
   useState("");
+const [auditoria, setAuditoria] = useState({});
+const [auditoriaAbierta, setAuditoriaAbierta] = useState(null);
+const [ausencias, setAusencias] = useState([]);
   useEffect(() => {
     if (id) {
       cargarFichajes();
+      cargarAusencias();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  async function cargarAusencias() {
+    const { data, error } = await supabase
+      .from("absences")
+      .select("*")
+      .eq("user_id", id)
+      .order("requested_at", { ascending: false });
+
+    if (error) {
+      console.error(error);
+      return;
+    }
+
+    setAusencias(data);
+  }
 
   async function cargarFichajes() {
     const { data: profile } = await supabase
@@ -59,6 +79,46 @@ const [editClockOut, setEditClockOut] =
     }
 
     setEntries(data);
+    await cargarAuditoria(data.map((e) => e.id));
+  }
+
+  async function cargarAuditoria(entryIds) {
+    if (!entryIds.length) {
+      setAuditoria({});
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("time_entries_audit")
+      .select("*")
+      .in("time_entry_id", entryIds)
+      .order("edited_at", { ascending: false });
+
+    if (error) {
+      console.error(error);
+      return;
+    }
+
+    const editorIds = [...new Set(data.map((a) => a.edited_by))];
+    const { data: editors } = await supabase
+      .from("profiles")
+      .select("id, name, lastname, email")
+      .in("id", editorIds);
+
+    const editorPorId = Object.fromEntries(
+      (editors || []).map((p) => [p.id, p])
+    );
+
+    const agrupado = {};
+    data.forEach((a) => {
+      if (!agrupado[a.time_entry_id]) agrupado[a.time_entry_id] = [];
+      agrupado[a.time_entry_id].push({
+        ...a,
+        editor: editorPorId[a.edited_by],
+      });
+    });
+
+    setAuditoria(agrupado);
   }
 function calcularHoras(entrada, salida) {
   if (!salida) return "-";
@@ -96,6 +156,17 @@ const totalHoras = entriesFiltrados.reduce(
   (total, e) => total + horasEntre(e.clock_in, e.clock_out),
   0
 );
+
+const anioActual = new Date().getFullYear();
+const diasVacacionesUsados = ausencias
+  .filter(
+    (a) =>
+      a.type === "vacaciones" &&
+      a.status === "approved" &&
+      new Date(a.start_date).getUTCFullYear() === anioActual
+  )
+  .reduce((total, a) => total + diasLaborables(a.start_date, a.end_date), 0);
+const vacationDaysPerYear = employee?.vacation_days_per_year ?? 22;
 
 const promedio =
   entriesFiltrados.length > 0
@@ -193,12 +264,28 @@ async function guardarCambios(entryId) {
     return;
   }
 
+  // Solo mandamos a la BD los campos que realmente han cambiado (comparando
+  // con precisión de minuto, que es lo máximo que permite el input). Si no,
+  // el datetime-local trunca los segundos del campo que NO se ha tocado y
+  // el trigger de auditoría registraría un "cambio" que en realidad no
+  // hizo el admin.
+  const original = entries.find((x) => x.id === entryId);
+  const originalClockInMin = original?.clock_in?.slice(0, 16) || "";
+  const originalClockOutMin = original?.clock_out?.slice(0, 16) || "";
+
+  const cambios = {};
+  if (editClockIn !== originalClockInMin) cambios.clock_in = editClockIn;
+  if (editClockOut !== originalClockOutMin)
+    cambios.clock_out = editClockOut || null;
+
+  if (Object.keys(cambios).length === 0) {
+    setEditingId(null);
+    return;
+  }
+
   const { error } = await supabase
     .from("time_entries")
-    .update({
-      clock_in: editClockIn,
-      clock_out: editClockOut || null,
-    })
+    .update(cambios)
     .eq("id", entryId)
     .select();
 
@@ -273,6 +360,11 @@ async function guardarCambios(entryId) {
   <p>
     <strong>Promedio:</strong>{" "}
     {promedio.toFixed(2)} h/día
+  </p>
+
+  <p>
+    <strong>Vacaciones:</strong> {diasVacacionesUsados} /{" "}
+    {vacationDaysPerYear} días usados este año
   </p>
 </div>
   </>
@@ -481,6 +573,84 @@ async function guardarCambios(entryId) {
 >
   ✏️ Editar
 </button>
+
+{auditoria[e.id]?.length > 0 && (
+  <div style={{ marginTop: "10px" }}>
+    <button
+      onClick={() =>
+        setAuditoriaAbierta(
+          auditoriaAbierta === e.id ? null : e.id
+        )
+      }
+      style={{
+        padding: "6px 10px",
+        borderRadius: "6px",
+        border: "1px solid #ccc",
+        cursor: "pointer",
+        fontSize: "13px",
+        color: "#555",
+      }}
+    >
+      🕓 {auditoria[e.id].length} cambio
+      {auditoria[e.id].length === 1 ? "" : "s"} registrado
+      {auditoria[e.id].length === 1 ? "" : "s"}
+      {auditoriaAbierta === e.id ? " ▲" : " ▼"}
+    </button>
+
+    {auditoriaAbierta === e.id && (
+      <div
+        style={{
+          marginTop: "8px",
+          padding: "10px",
+          border: "1px solid #eee",
+          borderRadius: "6px",
+          backgroundColor: "#fafafa",
+          fontSize: "13px",
+        }}
+      >
+        {auditoria[e.id].map((a) => (
+          <div
+            key={a.id}
+            style={{
+              marginBottom: "8px",
+              paddingBottom: "8px",
+              borderBottom: "1px dashed #ddd",
+            }}
+          >
+            <p>
+              <strong>
+                {a.editor
+                  ? `${a.editor.name || ""} ${a.editor.lastname || ""}`.trim() ||
+                    a.editor.email
+                  : "Usuario desconocido"}
+              </strong>{" "}
+              — {new Date(a.edited_at).toLocaleString("es-ES")}
+            </p>
+            {a.old_clock_in !== a.new_clock_in && (
+              <p>
+                Entrada: {new Date(a.old_clock_in).toLocaleString("es-ES")}
+                {" → "}
+                {new Date(a.new_clock_in).toLocaleString("es-ES")}
+              </p>
+            )}
+            {a.old_clock_out !== a.new_clock_out && (
+              <p>
+                Salida:{" "}
+                {a.old_clock_out
+                  ? new Date(a.old_clock_out).toLocaleString("es-ES")
+                  : "(abierto)"}
+                {" → "}
+                {a.new_clock_out
+                  ? new Date(a.new_clock_out).toLocaleString("es-ES")
+                  : "(abierto)"}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+)}
         </div>
       ))}
     </div>

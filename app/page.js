@@ -3,6 +3,12 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { horasEntre } from "../lib/time";
+import {
+  diasLaborables,
+  formatearFechaCalendario,
+  TIPOS_AUSENCIA,
+  ESTADOS_AUSENCIA,
+} from "../lib/absences";
 
 export default function Home() {
   const [user, setUser] = useState(null);
@@ -15,6 +21,14 @@ export default function Home() {
   const [horasMes, setHorasMes] = useState(0);
   const [role, setRole] = useState("");
 
+  const [vacationDaysPerYear, setVacationDaysPerYear] = useState(22);
+  const [ausencias, setAusencias] = useState([]);
+  const [tipoAusencia, setTipoAusencia] = useState("vacaciones");
+  const [ausenciaInicio, setAusenciaInicio] = useState("");
+  const [ausenciaFin, setAusenciaFin] = useState("");
+  const [ausenciaComentario, setAusenciaComentario] = useState("");
+  const [ausenciaMessage, setAusenciaMessage] = useState("");
+
   // 🔐 usuario logueado
   useEffect(() => {
     const getUser = async () => {
@@ -23,15 +37,17 @@ export default function Home() {
       if (data.user) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("role")
+          .select("role, vacation_days_per_year")
           .eq("id", data.user.id)
           .single();
 
         if (profile) {
           setRole(profile.role);
+          setVacationDaysPerYear(profile.vacation_days_per_year ?? 22);
         }
 
         loadEntries(data.user);
+        loadAusencias(data.user);
       }
     };
 
@@ -91,6 +107,65 @@ export default function Home() {
       setFichajesAbiertos(abiertos);
     }
   }
+
+  // 🌴 cargar solicitudes de ausencia
+  async function loadAusencias(currentUser) {
+    const { data, error } = await supabase
+      .from("absences")
+      .select("*")
+      .eq("user_id", currentUser.id)
+      .order("requested_at", { ascending: false });
+
+    if (!error) {
+      setAusencias(data);
+    }
+  }
+
+  // 🌴 solicitar una ausencia
+  async function solicitarAusencia(e) {
+    e.preventDefault();
+    setAusenciaMessage("");
+
+    if (!ausenciaInicio || !ausenciaFin) {
+      setAusenciaMessage("Indica fecha de inicio y de fin");
+      return;
+    }
+
+    if (new Date(ausenciaFin) < new Date(ausenciaInicio)) {
+      setAusenciaMessage("La fecha de fin no puede ser anterior a la de inicio");
+      return;
+    }
+
+    const { error } = await supabase.from("absences").insert({
+      user_id: user.id,
+      type: tipoAusencia,
+      start_date: ausenciaInicio,
+      end_date: ausenciaFin,
+      comment: ausenciaComentario || null,
+    });
+
+    if (error) {
+      setAusenciaMessage("Error: " + error.message);
+      return;
+    }
+
+    setAusenciaMessage("Solicitud enviada ✔");
+    setAusenciaInicio("");
+    setAusenciaFin("");
+    setAusenciaComentario("");
+    loadAusencias(user);
+  }
+
+  const anioActual = new Date().getFullYear();
+  const diasVacacionesUsados = ausencias
+    .filter(
+      (a) =>
+        a.type === "vacaciones" &&
+        a.status === "approved" &&
+        new Date(a.start_date).getUTCFullYear() === anioActual
+    )
+    .reduce((total, a) => total + diasLaborables(a.start_date, a.end_date), 0);
+  const diasVacacionesRestantes = vacationDaysPerYear - diasVacacionesUsados;
 
   // 🟢 FICHAR ENTRADA
   async function ficharEntrada() {
@@ -190,7 +265,7 @@ export default function Home() {
       🏠 Inicio
     </button>
 
-    {role === "admin" && (
+    {(role === "admin" || role === "manager") && (
       <button
         onClick={() => (window.location.href = "/admin")}
         style={{
@@ -350,6 +425,110 @@ export default function Home() {
                     {entrada && salida
                       ? horasEntre(e.clock_in, e.clock_out).toFixed(2) + " h"
                       : "En curso"}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <h2 style={{ marginTop: 30 }}>🌴 Mis ausencias</h2>
+
+          <p>
+            Vacaciones: {diasVacacionesUsados} / {vacationDaysPerYear} días
+            usados este año ({diasVacacionesRestantes} restantes)
+          </p>
+
+          <form
+            onSubmit={solicitarAusencia}
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "10px",
+              alignItems: "flex-end",
+              marginBottom: "20px",
+              marginTop: "10px",
+            }}
+          >
+            <div>
+              <label>Tipo</label>
+              <br />
+              <select
+                value={tipoAusencia}
+                onChange={(e) => setTipoAusencia(e.target.value)}
+                style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
+              >
+                {Object.entries(TIPOS_AUSENCIA).map(([valor, etiqueta]) => (
+                  <option key={valor} value={valor}>
+                    {etiqueta}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label>Desde</label>
+              <br />
+              <input
+                type="date"
+                value={ausenciaInicio}
+                onChange={(e) => setAusenciaInicio(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label>Hasta</label>
+              <br />
+              <input
+                type="date"
+                value={ausenciaFin}
+                onChange={(e) => setAusenciaFin(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label>Comentario (opcional)</label>
+              <br />
+              <input
+                type="text"
+                value={ausenciaComentario}
+                onChange={(e) => setAusenciaComentario(e.target.value)}
+                style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
+              />
+            </div>
+
+            <button type="submit">Solicitar</button>
+          </form>
+
+          {ausenciaMessage && <p>{ausenciaMessage}</p>}
+
+          {ausencias.length === 0 ? (
+            <p>No has solicitado ninguna ausencia</p>
+          ) : (
+            <ul>
+              {ausencias.map((a) => {
+                const estado = ESTADOS_AUSENCIA[a.status];
+                return (
+                  <li
+                    key={a.id}
+                    style={{
+                      marginBottom: 10,
+                      padding: 10,
+                      border: "1px solid #ddd",
+                      borderRadius: 6,
+                    }}
+                  >
+                    <strong>{TIPOS_AUSENCIA[a.type]}</strong> —{" "}
+                    {formatearFechaCalendario(a.start_date)} →{" "}
+                    {formatearFechaCalendario(a.end_date)} (
+                    {diasLaborables(a.start_date, a.end_date)} días)
+                    <br />
+                    {estado.emoji} {estado.label}
+                    {a.comment && (
+                      <>
+                        <br />
+                        <em>{a.comment}</em>
+                      </>
+                    )}
                   </li>
                 );
               })}

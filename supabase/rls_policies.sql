@@ -157,3 +157,213 @@ alter table public.time_entries
 alter table public.time_entries
   add constraint time_entries_clock_out_after_clock_in
   check (clock_out is null or clock_out > clock_in);
+
+-- 8) Auditoría de ediciones de fichajes (registro de jornada inalterable,
+-- RD-ley 8/2019): cada vez que clock_in o clock_out cambian queda una
+-- fila con quién lo hizo, cuándo, y los valores antes/después. Solo
+-- admins pueden leerla; nadie puede insertar/editar/borrar ahí
+-- directamente, solo el trigger de abajo.
+create table if not exists public.time_entries_audit (
+  id uuid primary key default gen_random_uuid(),
+  time_entry_id uuid not null references public.time_entries(id) on delete cascade,
+  edited_by uuid not null references auth.users(id),
+  edited_at timestamptz not null default now(),
+  old_clock_in timestamp,
+  old_clock_out timestamp,
+  new_clock_in timestamp,
+  new_clock_out timestamp
+);
+
+create index if not exists time_entries_audit_entry_idx
+  on public.time_entries_audit (time_entry_id);
+create index if not exists time_entries_audit_edited_by_idx
+  on public.time_entries_audit (edited_by);
+
+alter table public.time_entries_audit enable row level security;
+
+drop policy if exists "time_entries_audit_select" on public.time_entries_audit;
+create policy "time_entries_audit_select"
+  on public.time_entries_audit
+  for select
+  to authenticated
+  using ((select public.is_admin()));
+
+create or replace function public.log_time_entry_edit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if (new.clock_in is distinct from old.clock_in)
+     or (new.clock_out is distinct from old.clock_out) then
+    insert into public.time_entries_audit (
+      time_entry_id, edited_by,
+      old_clock_in, old_clock_out,
+      new_clock_in, new_clock_out
+    ) values (
+      old.id, auth.uid(),
+      old.clock_in, old.clock_out,
+      new.clock_in, new.clock_out
+    );
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_log_time_entry_edit on public.time_entries;
+create trigger trg_log_time_entry_edit
+  after update on public.time_entries
+  for each row
+  execute function public.log_time_entry_edit();
+
+revoke execute on function public.log_time_entry_edit() from public;
+revoke execute on function public.log_time_entry_edit() from anon;
+revoke execute on function public.log_time_entry_edit() from authenticated;
+
+-- 9) Rol intermedio "manager": cada perfil puede tener un manager (otro
+-- perfil), y un saldo de vacaciones anual configurable. Un manager ve y
+-- puede corregir los fichajes de su equipo directo, igual que un admin
+-- pero acotado a "quien tenga manager_id = mi id".
+alter table public.profiles
+  add column if not exists manager_id uuid references public.profiles(id),
+  add column if not exists vacation_days_per_year integer not null default 22;
+
+create index if not exists profiles_manager_id_idx
+  on public.profiles (manager_id);
+
+create or replace function public.is_manager_of(target_user_id uuid)
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select exists (
+    select 1
+    from public.profiles
+    where id = target_user_id
+      and manager_id = auth.uid()
+  );
+$$;
+
+revoke execute on function public.is_manager_of(uuid) from public;
+revoke execute on function public.is_manager_of(uuid) from anon;
+grant execute on function public.is_manager_of(uuid) to authenticated;
+
+drop policy if exists "profiles_select" on public.profiles;
+create policy "profiles_select"
+  on public.profiles
+  for select
+  to authenticated
+  using (
+    id = (select auth.uid())
+    or (select public.is_admin())
+    or (select public.is_manager_of(id))
+  );
+
+drop policy if exists "time_entries_select" on public.time_entries;
+create policy "time_entries_select"
+  on public.time_entries
+  for select
+  to authenticated
+  using (
+    user_id = (select auth.uid())
+    or (select public.is_admin())
+    or (select public.is_manager_of(user_id))
+  );
+
+drop policy if exists "time_entries_update" on public.time_entries;
+create policy "time_entries_update"
+  on public.time_entries
+  for update
+  to authenticated
+  using (
+    user_id = (select auth.uid())
+    or (select public.is_admin())
+    or (select public.is_manager_of(user_id))
+  )
+  with check (
+    user_id = (select auth.uid())
+    or (select public.is_admin())
+    or (select public.is_manager_of(user_id))
+  );
+
+-- 10) Vacaciones/ausencias. Tipos: vacaciones, baja_medica, asuntos_propios,
+-- otro. Solo "vacaciones" con status "approved" descuenta del saldo anual
+-- (ese cómputo se hace en el cliente, ver lib/absences.js).
+create table if not exists public.absences (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id),
+  type text not null check (type in ('vacaciones', 'baja_medica', 'asuntos_propios', 'otro')),
+  start_date date not null,
+  end_date date not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  comment text,
+  requested_at timestamptz not null default now(),
+  reviewed_by uuid references public.profiles(id),
+  reviewed_at timestamptz,
+  review_comment text,
+  constraint absences_end_after_start check (end_date >= start_date)
+);
+
+create index if not exists absences_user_id_idx on public.absences (user_id);
+create index if not exists absences_reviewed_by_idx on public.absences (reviewed_by);
+create index if not exists absences_status_idx on public.absences (status);
+
+alter table public.absences enable row level security;
+
+drop policy if exists "absences_select" on public.absences;
+create policy "absences_select"
+  on public.absences
+  for select
+  to authenticated
+  using (
+    user_id = (select auth.uid())
+    or (select public.is_admin())
+    or (select public.is_manager_of(user_id))
+  );
+
+drop policy if exists "absences_insert" on public.absences;
+create policy "absences_insert"
+  on public.absences
+  for insert
+  to authenticated
+  with check (
+    user_id = (select auth.uid())
+    and status = 'pending'
+  );
+
+-- El propio empleado puede editar su solicitud (fechas, tipo, comentario)
+-- mientras siga pendiente, pero no puede auto-aprobarse.
+drop policy if exists "absences_update_own_pending" on public.absences;
+create policy "absences_update_own_pending"
+  on public.absences
+  for update
+  to authenticated
+  using (
+    user_id = (select auth.uid())
+    and status = 'pending'
+  )
+  with check (
+    user_id = (select auth.uid())
+    and status = 'pending'
+  );
+
+-- Admin, o el manager del solicitante, pueden aprobar/rechazar.
+drop policy if exists "absences_update_review" on public.absences;
+create policy "absences_update_review"
+  on public.absences
+  for update
+  to authenticated
+  using (
+    (select public.is_admin())
+    or (select public.is_manager_of(user_id))
+  )
+  with check (
+    (select public.is_admin())
+    or (select public.is_manager_of(user_id))
+  );
+
+-- No hay política de DELETE: las solicitudes no se borran (mismo criterio
+-- que time_entries).

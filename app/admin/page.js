@@ -29,7 +29,9 @@ export default function AdminPage() {
     employee_id: "",
     department: "",
     role: "employee",
+    manager_id: "",
   });
+  const [miRol, setMiRol] = useState("");
 
 
   // 📊 CARGAR DATOS
@@ -107,13 +109,14 @@ export default function AdminPage() {
         .eq("id", user.id)
         .single();
 
-      // ❌ no es admin
-      if (!profile || profile.role !== "admin") {
+      // ❌ ni admin ni manager
+      if (!profile || !["admin", "manager"].includes(profile.role)) {
         window.location.href = "/";
         return;
       }
 
-      // ✅ es admin
+      // ✅ es admin o manager
+      setMiRol(profile.role);
       await loadData();
       setLoading(false);
     }
@@ -156,6 +159,7 @@ async function crearEmpleado(e) {
     employee_id: "",
     department: "",
     role: "employee",
+    manager_id: "",
   });
   await loadData();
 }
@@ -165,6 +169,22 @@ async function cambiarRol(userId, nuevoRol) {
     .from("profiles")
     .update({
       role: nuevoRol,
+    })
+    .eq("id", userId);
+
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  await loadData();
+}
+
+async function asignarManager(userId, managerId) {
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      manager_id: managerId || null,
     })
     .eq("id", userId);
 
@@ -240,6 +260,9 @@ const filteredUsers = users.filter((u) =>
     .toLowerCase()
     .includes(search.toLowerCase())
 );
+const posiblesManagers = users.filter(
+  (u) => u.role === "manager" || u.role === "admin"
+);
   return (
     <div
       style={{
@@ -304,21 +327,34 @@ const filteredUsers = users.filter((u) =>
   </button>
 
   <button
-    onClick={() => {
-      setShowNewEmployee((v) => !v);
-      setCreateMessage("");
-    }}
+    onClick={() => (window.location.href = "/admin/ausencias")}
     style={{
       padding: "10px 15px",
       borderRadius: "8px",
       cursor: "pointer",
     }}
   >
-    ➕ Nuevo empleado
+    🌴 Solicitudes de ausencia
   </button>
+
+  {miRol === "admin" && (
+    <button
+      onClick={() => {
+        setShowNewEmployee((v) => !v);
+        setCreateMessage("");
+      }}
+      style={{
+        padding: "10px 15px",
+        borderRadius: "8px",
+        cursor: "pointer",
+      }}
+    >
+      ➕ Nuevo empleado
+    </button>
+  )}
 </div>
 
-{showNewEmployee && (
+{showNewEmployee && miRol === "admin" && (
   <form
     onSubmit={crearEmpleado}
     style={{
@@ -401,7 +437,23 @@ const filteredUsers = users.filter((u) =>
       style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
     >
       <option value="employee">Empleado</option>
+      <option value="manager">Manager</option>
       <option value="admin">Admin</option>
+    </select>
+
+    <select
+      value={newEmployee.manager_id}
+      onChange={(e) =>
+        setNewEmployee({ ...newEmployee, manager_id: e.target.value })
+      }
+      style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
+    >
+      <option value="">Sin manager asignado</option>
+      {posiblesManagers.map((m) => (
+        <option key={m.id} value={m.id}>
+          {m.name} {m.lastname} ({m.role})
+        </option>
+      ))}
     </select>
 
     <button
@@ -567,19 +619,46 @@ const filteredUsers = users.filter((u) =>
 >
   📋 Ver historial
 </button>
-{u.role === "employee" && (
-  <div style={{ marginTop: "15px" }}>
-    <button
-      onClick={() => cambiarRol(u.id, "admin")}
-      style={{
-        padding: "8px 12px",
-        borderRadius: "6px",
-        border: "1px solid #ccc",
-        cursor: "pointer",
-      }}
-    >
-      👑 Hacer Admin
-    </button>
+{miRol === "admin" && (
+  <div
+    style={{
+      marginTop: "15px",
+      display: "flex",
+      gap: "10px",
+      flexWrap: "wrap",
+      alignItems: "center",
+    }}
+  >
+    <label>
+      Rol:{" "}
+      <select
+        value={u.role}
+        onChange={(e) => cambiarRol(u.id, e.target.value)}
+        style={{ padding: "6px", borderRadius: "6px", border: "1px solid #ccc" }}
+      >
+        <option value="employee">Empleado</option>
+        <option value="manager">Manager</option>
+        <option value="admin">Admin</option>
+      </select>
+    </label>
+
+    <label>
+      Manager:{" "}
+      <select
+        value={u.manager_id || ""}
+        onChange={(e) => asignarManager(u.id, e.target.value)}
+        style={{ padding: "6px", borderRadius: "6px", border: "1px solid #ccc" }}
+      >
+        <option value="">Sin manager asignado</option>
+        {posiblesManagers
+          .filter((m) => m.id !== u.id)
+          .map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name} {m.lastname} ({m.role})
+            </option>
+          ))}
+      </select>
+    </label>
   </div>
 )}
         </div>

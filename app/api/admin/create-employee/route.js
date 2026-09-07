@@ -47,8 +47,16 @@ export async function POST(request) {
   }
 
   const body = await request.json();
-  const { email, password, name, lastname, employee_id, department, role } =
-    body;
+  const {
+    email,
+    password,
+    name,
+    lastname,
+    employee_id,
+    department,
+    role,
+    manager_id,
+  } = body;
 
   if (!email || !password) {
     return Response.json(
@@ -70,6 +78,9 @@ export async function POST(request) {
     return Response.json({ error: createError.message }, { status: 400 });
   }
 
+  const rolesValidos = ["employee", "manager", "admin"];
+  const rolFinal = rolesValidos.includes(role) ? role : "employee";
+
   const { error: profileError } = await adminClient.from("profiles").upsert({
     id: created.user.id,
     email,
@@ -77,7 +88,8 @@ export async function POST(request) {
     lastname: lastname || "",
     employee_id: employee_id || "",
     department: department || "",
-    role: role === "admin" ? "admin" : "employee",
+    role: rolFinal,
+    manager_id: manager_id || null,
   });
 
   if (profileError) {
