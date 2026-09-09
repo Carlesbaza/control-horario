@@ -9,6 +9,10 @@ export default function ResetPassword() {
   const [confirm, setConfirm] = useState("");
   const [message, setMessage] = useState("");
 
+  const [email, setEmail] = useState("");
+  const [codigo, setCodigo] = useState("");
+  const [verificando, setVerificando] = useState(false);
+
   useEffect(() => {
     const { data: listener } = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY") {
@@ -26,6 +30,37 @@ export default function ResetPassword() {
       listener.subscription.unsubscribe();
     };
   }, []);
+
+  // El enlace del email a veces caduca antes de que lo abras (lo "gastan"
+  // los escáneres de seguridad de tu proveedor de correo). Como
+  // alternativa, dejamos verificar con el código de 6 dígitos que
+  // aparece en ese mismo email.
+  async function verificarCodigo(e) {
+    e.preventDefault();
+    setMessage("");
+
+    if (!email || !codigo) {
+      setMessage("Indica tu email y el código recibido");
+      return;
+    }
+
+    setVerificando(true);
+
+    const { error } = await supabase.auth.verifyOtp({
+      email,
+      token: codigo,
+      type: "recovery",
+    });
+
+    setVerificando(false);
+
+    if (error) {
+      setMessage("Error: " + error.message);
+      return;
+    }
+
+    setReady(true);
+  }
 
   async function actualizarPassword() {
     if (password.length < 6) {
@@ -52,11 +87,41 @@ export default function ResetPassword() {
   }
 
   return (
-    <div style={{ padding: 20 }}>
+    <div style={{ padding: 20, maxWidth: 400 }}>
       <h1>Restablecer contraseña</h1>
 
       {!ready ? (
-        <p>Verificando enlace de recuperación...</p>
+        <>
+          <p>
+            Si el enlace del email no funciona (&ldquo;Email link is invalid
+            or has expired&rdquo;), es porque tu proveedor de correo lo abrió
+            automáticamente antes que tú (escaneo de seguridad) y ya se
+            gastó. Usa en su lugar el código de 6 dígitos que aparece en
+            ese mismo email.
+          </p>
+
+          <form onSubmit={verificarCodigo}>
+            <input
+              type="email"
+              placeholder="Tu email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              style={{ display: "block", marginBottom: 10, width: "100%" }}
+            />
+
+            <input
+              type="text"
+              placeholder="Código de 6 dígitos"
+              value={codigo}
+              onChange={(e) => setCodigo(e.target.value)}
+              style={{ display: "block", marginBottom: 10, width: "100%" }}
+            />
+
+            <button type="submit" disabled={verificando}>
+              {verificando ? "Verificando..." : "Verificar código"}
+            </button>
+          </form>
+        </>
       ) : (
         <>
           <input

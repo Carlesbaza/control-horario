@@ -371,15 +371,33 @@ export default function Home() {
             </div>
           </div>
 
-          <button onClick={ficharEntrada}>
-            Fichar Entrada
+          <button
+            onClick={ficharEntrada}
+            style={{
+              padding: "10px 16px",
+              borderRadius: "6px",
+              border: "1px solid #16a34a",
+              backgroundColor: "#16a34a",
+              color: "white",
+              cursor: "pointer",
+            }}
+          >
+            🟢 Fichar Entrada
           </button>
 
           <button
             onClick={ficharSalida}
-            style={{ marginLeft: 10 }}
+            style={{
+              marginLeft: 10,
+              padding: "10px 16px",
+              borderRadius: "6px",
+              border: "1px solid #dc2626",
+              backgroundColor: "#dc2626",
+              color: "white",
+              cursor: "pointer",
+            }}
           >
-            Fichar Salida
+            🔴 Fichar Salida
           </button>
 
           <h2 style={{ marginTop: 20 }}>
