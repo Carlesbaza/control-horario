@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { horasEntre } from "../lib/time";
+import { horasEntre, formatearFechaHora } from "../lib/time";
 import {
   diasLaborables,
   formatearFechaCalendario,
@@ -429,13 +429,13 @@ export default function Home() {
                   >
                     <strong>🟢 Entrada:</strong>{" "}
                     {entrada
-                      ? entrada.toLocaleString()
+                      ? formatearFechaHora(e.clock_in)
                       : "-"}
                     <br />
 
                     <strong>🔴 Salida:</strong>{" "}
                     {salida
-                      ? salida.toLocaleString()
+                      ? formatearFechaHora(e.clock_out)
                       : "En curso"}
                     <br />
 

@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "../../../../lib/supabase";
-import { horasEntre } from "../../../../lib/time";
+import {
+  horasEntre,
+  formatearFecha,
+  formatearHora,
+  formatearFechaHora,
+} from "../../../../lib/time";
 import { diasLaborables } from "../../../../lib/absences";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -124,18 +129,8 @@ function calcularHoras(entrada, salida) {
   if (!salida) return "-";
   return horasEntre(entrada, salida).toFixed(2);
 }
-function formatearFecha(fecha) {
-  return new Date(fecha)
-    .toLocaleDateString("es-ES");
-}
 
-function formatearHora(fecha) {
-  return new Date(fecha)
-    .toLocaleTimeString("es-ES", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-} const entriesFiltrados = entries.filter((e) => {
+const entriesFiltrados = entries.filter((e) => {
   const fecha = new Date(e.clock_in);
 
   if (fechaInicio) {
@@ -438,6 +433,7 @@ async function guardarCambios(entryId) {
   ).toLocaleDateString("es-ES", {
     month: "long",
     year: "numeric",
+    timeZone: "UTC",
   })}
 </strong>
       </p>
@@ -624,24 +620,24 @@ async function guardarCambios(entryId) {
                     a.editor.email
                   : "Usuario desconocido"}
               </strong>{" "}
-              — {new Date(a.edited_at).toLocaleString("es-ES")}
+              — {formatearFechaHora(a.edited_at)}
             </p>
             {a.old_clock_in !== a.new_clock_in && (
               <p>
-                Entrada: {new Date(a.old_clock_in).toLocaleString("es-ES")}
+                Entrada: {formatearFechaHora(a.old_clock_in)}
                 {" → "}
-                {new Date(a.new_clock_in).toLocaleString("es-ES")}
+                {formatearFechaHora(a.new_clock_in)}
               </p>
             )}
             {a.old_clock_out !== a.new_clock_out && (
               <p>
                 Salida:{" "}
                 {a.old_clock_out
-                  ? new Date(a.old_clock_out).toLocaleString("es-ES")
+                  ? formatearFechaHora(a.old_clock_out)
                   : "(abierto)"}
                 {" → "}
                 {a.new_clock_out
-                  ? new Date(a.new_clock_out).toLocaleString("es-ES")
+                  ? formatearFechaHora(a.new_clock_out)
                   : "(abierto)"}
               </p>
             )}

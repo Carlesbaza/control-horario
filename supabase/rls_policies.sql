@@ -367,3 +367,25 @@ create policy "absences_update_review"
 
 -- No hay política de DELETE: las solicitudes no se borran (mismo criterio
 -- que time_entries).
+
+-- 11) Fix de huso horario: clock_in/clock_out (y sus copias en
+-- time_entries_audit) estaban como "timestamp without time zone". El
+-- código siempre escribió UTC (new Date().toISOString()), pero Postgres
+-- ignora la "Z" al insertar en una columna sin zona horaria, así que se
+-- guardaba tal cual. Al leerlo, el navegador interpretaba esa cadena
+-- como si ya fuera su hora local, desplazando la hora mostrada 1-2 horas
+-- según invierno/verano. Se convierte a timestamptz reinterpretando el
+-- valor existente como UTC (que es lo que realmente es), sin tocar cómo
+-- escribe la app. La pantalla, además, fuerza "Europe/Madrid" al mostrar
+-- fechas/horas de fichajes (ver lib/time.js) para que salgan en hora de
+-- España sin importar el huso horario del dispositivo de quien las mire.
+alter table public.time_entries
+  alter column clock_in type timestamptz using clock_in at time zone 'utc',
+  alter column clock_out type timestamptz using clock_out at time zone 'utc',
+  alter column created_at type timestamptz using created_at at time zone 'utc';
+
+alter table public.time_entries_audit
+  alter column old_clock_in type timestamptz using old_clock_in at time zone 'utc',
+  alter column old_clock_out type timestamptz using old_clock_out at time zone 'utc',
+  alter column new_clock_in type timestamptz using new_clock_in at time zone 'utc',
+  alter column new_clock_out type timestamptz using new_clock_out at time zone 'utc';
