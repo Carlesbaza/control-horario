@@ -6,8 +6,10 @@ import { horasEntre } from "../../lib/time";
 import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { useT } from "../../lib/i18n";
 
 export default function AdminPage() {
+  const { t } = useT();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -146,11 +148,14 @@ async function crearEmpleado(e) {
   setCreating(false);
 
   if (!res.ok) {
-    setCreateMessage("Error: " + result.error);
+    setCreateMessage({
+      key: "common.error",
+      vars: { msg: result.code ? t("api." + result.code) : result.error },
+    });
     return;
   }
 
-  setCreateMessage("Empleado creado ✔");
+  setCreateMessage({ key: "admin.msgCreated" });
   setNewEmployee({
     email: "",
     password: "",
@@ -199,16 +204,16 @@ async function asignarManager(userId, managerId) {
   if (loading) {
     return (
       <div style={{ padding: 20 }}>
-        Cargando panel...
+        {t("admin.loading")}
       </div>
     );
   }
   function exportarExcel() {
   const datos = users.map((u) => ({
-    Email: u.email,
-    Rol: u.role,
-    Horas: u.horas,
-    Fichajes: u.fichajes,
+    [t("common.email")]: u.email,
+    [t("common.role")]: t("roles." + u.role),
+    [t("common.hours")]: u.horas,
+    [t("common.clockIns")]: u.fichajes,
   }));
 
   const hoja = XLSX.utils.json_to_sheet(datos);
@@ -218,12 +223,12 @@ async function asignarManager(userId, managerId) {
   XLSX.utils.book_append_sheet(
     libro,
     hoja,
-    "Empleados"
+    t("admin.excelSheet")
   );
 
   XLSX.writeFile(
     libro,
-    "empleados.xlsx"
+    t("admin.excelFile")
   );
 }
 
@@ -232,7 +237,7 @@ function exportarPDF() {
 
   doc.setFontSize(18);
   doc.text(
-    "Informe de Empleados",
+    t("admin.pdfTitle"),
     14,
     20
   );
@@ -240,17 +245,17 @@ function exportarPDF() {
   autoTable(doc, {
     startY: 30,
     head: [
-      ["Email", "Rol", "Horas", "Fichajes"],
+      [t("common.email"), t("common.role"), t("common.hours"), t("common.clockIns")],
     ],
     body: users.map((u) => [
       u.email,
-      u.role,
+      t("roles." + u.role),
       u.horas,
       u.fichajes,
     ]),
   });
 
-  doc.save("empleados.pdf");
+  doc.save(t("admin.pdfFile"));
 }
 const ranking = [...users].sort(
   (a, b) => Number(b.horas) - Number(a.horas)
@@ -277,7 +282,7 @@ const posiblesManagers = users.filter(
           marginBottom: "20px",
         }}
       >
-        👨‍💼 Panel Administrador
+        {t("admin.title")}
       </h1>
       <div
   style={{
@@ -293,7 +298,7 @@ const posiblesManagers = users.filter(
       cursor: "pointer",
     }}
   >
-    🏠 Volver al Inicio
+    {t("common.backHome")}
   </button>
 </div>
       <div
@@ -312,7 +317,7 @@ const posiblesManagers = users.filter(
       cursor: "pointer",
     }}
   >
-    📊 Exportar Excel
+    {t("admin.exportExcel")}
   </button>
 
   <button
@@ -323,7 +328,7 @@ const posiblesManagers = users.filter(
       cursor: "pointer",
     }}
   >
-    📄 Exportar PDF
+    {t("admin.exportPdf")}
   </button>
 
   <button
@@ -334,7 +339,7 @@ const posiblesManagers = users.filter(
       cursor: "pointer",
     }}
   >
-    🌴 Solicitudes de ausencia
+    {t("admin.absenceRequests")}
   </button>
 
   {miRol === "admin" && (
@@ -349,7 +354,7 @@ const posiblesManagers = users.filter(
         cursor: "pointer",
       }}
     >
-      ➕ Nuevo empleado
+      {t("admin.newEmployee")}
     </button>
   )}
 </div>
@@ -368,12 +373,12 @@ const posiblesManagers = users.filter(
       maxWidth: "400px",
     }}
   >
-    <h3 style={{ marginBottom: "5px" }}>➕ Nuevo empleado</h3>
+    <h3 style={{ marginBottom: "5px" }}>{t("admin.newEmployee")}</h3>
 
     <input
       type="email"
       required
-      placeholder="Email"
+      placeholder={t("common.email")}
       value={newEmployee.email}
       onChange={(e) =>
         setNewEmployee({ ...newEmployee, email: e.target.value })
@@ -385,7 +390,7 @@ const posiblesManagers = users.filter(
       type="password"
       required
       minLength={6}
-      placeholder="Contraseña temporal"
+      placeholder={t("admin.tempPassword")}
       value={newEmployee.password}
       onChange={(e) =>
         setNewEmployee({ ...newEmployee, password: e.target.value })
@@ -394,7 +399,7 @@ const posiblesManagers = users.filter(
     />
 
     <input
-      placeholder="Nombre"
+      placeholder={t("admin.firstName")}
       value={newEmployee.name}
       onChange={(e) =>
         setNewEmployee({ ...newEmployee, name: e.target.value })
@@ -403,7 +408,7 @@ const posiblesManagers = users.filter(
     />
 
     <input
-      placeholder="Apellidos"
+      placeholder={t("admin.lastName")}
       value={newEmployee.lastname}
       onChange={(e) =>
         setNewEmployee({ ...newEmployee, lastname: e.target.value })
@@ -412,7 +417,7 @@ const posiblesManagers = users.filter(
     />
 
     <input
-      placeholder="ID de empleado"
+      placeholder={t("admin.employeeId")}
       value={newEmployee.employee_id}
       onChange={(e) =>
         setNewEmployee({ ...newEmployee, employee_id: e.target.value })
@@ -421,7 +426,7 @@ const posiblesManagers = users.filter(
     />
 
     <input
-      placeholder="Departamento"
+      placeholder={t("common.department")}
       value={newEmployee.department}
       onChange={(e) =>
         setNewEmployee({ ...newEmployee, department: e.target.value })
@@ -436,7 +441,7 @@ const posiblesManagers = users.filter(
       }
       style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
     >
-      <option value="employee">Empleado</option>
+      <option value="employee">{t("roles.employee")}</option>
       <option value="manager">Manager</option>
       <option value="admin">Admin</option>
     </select>
@@ -448,10 +453,10 @@ const posiblesManagers = users.filter(
       }
       style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
     >
-      <option value="">Sin manager asignado</option>
+      <option value="">{t("admin.noManager")}</option>
       {posiblesManagers.map((m) => (
         <option key={m.id} value={m.id}>
-          {m.name} {m.lastname} ({m.role})
+          {m.name} {m.lastname} ({t("roles." + m.role)})
         </option>
       ))}
     </select>
@@ -465,16 +470,16 @@ const posiblesManagers = users.filter(
         cursor: creating ? "default" : "pointer",
       }}
     >
-      {creating ? "Creando..." : "Crear empleado"}
+      {creating ? t("admin.creating") : t("admin.createEmployee")}
     </button>
 
-    {createMessage && <p>{createMessage}</p>}
+    {createMessage && <p>{t(createMessage)}</p>}
   </form>
 )}
 
 <input
   type="text"
-  placeholder="🔍 Buscar empleado..."
+  placeholder={t("admin.search")}
   value={search}
   onChange={(e) => setSearch(e.target.value)}
   style={{
@@ -501,7 +506,7 @@ const posiblesManagers = users.filter(
       minWidth: "180px",
     }}
   >
-    <h3>👥 Empleados</h3>
+    <h3>{t("admin.statEmployees")}</h3>
     <p>{stats.empleados}</p>
   </div>
 
@@ -513,7 +518,7 @@ const posiblesManagers = users.filter(
       minWidth: "180px",
     }}
   >
-    <h3>⏱ Horas Empresa</h3>
+    <h3>{t("admin.statHours")}</h3>
     <p>{stats.horas.toFixed(2)} h</p>
   </div>
 
@@ -525,7 +530,7 @@ const posiblesManagers = users.filter(
       minWidth: "180px",
     }}
   >
-    <h3>📋 Fichajes</h3>
+    <h3>{t("admin.statClockIns")}</h3>
     <p>{stats.fichajes}</p>
   </div>
 
@@ -537,7 +542,7 @@ const posiblesManagers = users.filter(
       minWidth: "180px",
     }}
   >
-    <h3>🟢 Abiertos</h3>
+    <h3>{t("admin.statOpen")}</h3>
     <p>{stats.abiertos}</p>
   </div>
 </div>
@@ -547,7 +552,7 @@ const posiblesManagers = users.filter(
     marginTop: "30px",
   }}
 >
-  🏆 Ranking de empleados
+  {t("admin.ranking")}
 </h2>
 
 <div style={{ marginBottom: "40px" }}>
@@ -586,23 +591,23 @@ const posiblesManagers = users.filter(
   {u.employee_id} · {u.name} {u.lastname}
 </h2>
 <p style={{ marginBottom: "8px" }}>
-  <strong>Email:</strong> {u.email}
+  <strong>{t("common.email")}:</strong> {u.email}
 </p>
 
 <p style={{ marginBottom: "8px" }}>
-  <strong>Departamento:</strong> {u.department}
+  <strong>{t("common.department")}:</strong> {u.department}
 </p>
 
           <p style={{ marginBottom: "8px" }}>
-            <strong>Rol:</strong> {u.role}
+            <strong>{t("common.role")}:</strong> {t("roles." + u.role)}
           </p>
 
           <p style={{ marginBottom: "8px" }}>
-            <strong>Horas:</strong> {u.horas} h
+            <strong>{t("common.hours")}:</strong> {u.horas} h
           </p>
 
           <p>
-  <strong>Fichajes:</strong> {u.fichajes}
+  <strong>{t("common.clockIns")}:</strong> {u.fichajes}
 </p>
 <button
   onClick={() =>
@@ -617,7 +622,7 @@ const posiblesManagers = users.filter(
     cursor: "pointer",
   }}
 >
-  📋 Ver historial
+  {t("admin.viewHistory")}
 </button>
 {miRol === "admin" && (
   <div
@@ -630,31 +635,31 @@ const posiblesManagers = users.filter(
     }}
   >
     <label>
-      Rol:{" "}
+      {t("common.role")}:{" "}
       <select
         value={u.role}
         onChange={(e) => cambiarRol(u.id, e.target.value)}
         style={{ padding: "6px", borderRadius: "6px", border: "1px solid #ccc" }}
       >
-        <option value="employee">Empleado</option>
+        <option value="employee">{t("roles.employee")}</option>
         <option value="manager">Manager</option>
         <option value="admin">Admin</option>
       </select>
     </label>
 
     <label>
-      Manager:{" "}
+      {t("admin.managerLabel")}{" "}
       <select
         value={u.manager_id || ""}
         onChange={(e) => asignarManager(u.id, e.target.value)}
         style={{ padding: "6px", borderRadius: "6px", border: "1px solid #ccc" }}
       >
-        <option value="">Sin manager asignado</option>
+        <option value="">{t("admin.noManager")}</option>
         {posiblesManagers
           .filter((m) => m.id !== u.id)
           .map((m) => (
             <option key={m.id} value={m.id}>
-              {m.name} {m.lastname} ({m.role})
+              {m.name} {m.lastname} ({t("roles." + m.role)})
             </option>
           ))}
       </select>
@@ -665,7 +670,7 @@ const posiblesManagers = users.filter(
       ))}
 
       {users.length === 0 && (
-        <p>No hay usuarios registrados.</p>
+        <p>{t("admin.noUsers")}</p>
       )}
     </div>
   );

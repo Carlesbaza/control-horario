@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { supabase } from "../../lib/supabase";
+import { useT } from "../../lib/i18n";
 
 export default function Login() {
+  const { t } = useT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -16,16 +18,16 @@ export default function Login() {
     });
 
     if (error) {
-      setMessage("Error: " + error.message);
+      setMessage({ key: "common.error", vars: { msg: error.message } });
     } else {
-      setMessage("Login correcto ✔");
+      setMessage({ key: "login.msgSuccess" });
       window.location.href = "/";
     }
   }
 
   async function enviarRecuperacion() {
     if (!email) {
-      setMessage("Escribe tu email primero");
+      setMessage({ key: "login.msgEmailFirst" });
       return;
     }
 
@@ -34,26 +36,26 @@ export default function Login() {
     });
 
     if (error) {
-      setMessage("Error: " + error.message);
+      setMessage({ key: "common.error", vars: { msg: error.message } });
       return;
     }
 
-    setMessage("Te hemos enviado un email con el enlace para restablecer tu contraseña ✔");
+    setMessage({ key: "login.msgResetSent" });
   }
 
   if (mode === "reset") {
     return (
       <div style={{ padding: 20 }}>
-        <h1>Recuperar contraseña</h1>
+        <h1>{t("login.resetTitle")}</h1>
 
         <input
-          placeholder="Email"
+          placeholder={t("common.email")}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           style={{ display: "block", marginBottom: 10 }}
         />
 
-        <button onClick={enviarRecuperacion}>Enviar enlace</button>
+        <button onClick={enviarRecuperacion}>{t("login.sendLink")}</button>
 
         <p>
           <button
@@ -70,28 +72,28 @@ export default function Login() {
               padding: 0,
             }}
           >
-            ⬅ Volver al login
+            {t("login.backToLogin")}
           </button>
         </p>
 
-        <p>{message}</p>
+        <p>{t(message)}</p>
       </div>
     );
   }
 
   return (
     <div style={{ padding: 20 }}>
-      <h1>Login</h1>
+      <h1>{t("login.title")}</h1>
 
       <input
-        placeholder="Email"
+        placeholder={t("common.email")}
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         style={{ display: "block", marginBottom: 10 }}
       />
 
       <input
-        placeholder="Password"
+        placeholder={t("login.password")}
         type="password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
@@ -99,7 +101,7 @@ export default function Login() {
       />
 
       <button onClick={signIn}>
-        Iniciar sesión
+        {t("login.signIn")}
       </button>
 
       <p>
@@ -117,15 +119,15 @@ export default function Login() {
             padding: 0,
           }}
         >
-          ¿Olvidaste tu contraseña?
+          {t("login.forgot")}
         </button>
       </p>
 
-      <p>{message}</p>
+      <p>{t(message)}</p>
 
       <p style={{ marginTop: 20 }}>
         <a href="/privacidad" style={{ color: "#2563eb", fontSize: 13 }}>
-          Aviso de privacidad
+          {t("login.privacy")}
         </a>
       </p>
     </div>

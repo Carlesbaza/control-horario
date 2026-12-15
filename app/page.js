@@ -7,10 +7,12 @@ import {
   diasLaborables,
   formatearFechaCalendario,
   TIPOS_AUSENCIA,
-  ESTADOS_AUSENCIA,
+  EMOJI_ESTADO,
 } from "../lib/absences";
+import { useT } from "../lib/i18n";
 
 export default function Home() {
+  const { t, locale } = useT();
   const [user, setUser] = useState(null);
   const [message, setMessage] = useState("");
   const [entries, setEntries] = useState([]);
@@ -127,12 +129,12 @@ export default function Home() {
     setAusenciaMessage("");
 
     if (!ausenciaInicio || !ausenciaFin) {
-      setAusenciaMessage("Indica fecha de inicio y de fin");
+      setAusenciaMessage({ key: "home.msgDatesRequired" });
       return;
     }
 
     if (new Date(ausenciaFin) < new Date(ausenciaInicio)) {
-      setAusenciaMessage("La fecha de fin no puede ser anterior a la de inicio");
+      setAusenciaMessage({ key: "home.msgEndBeforeStart" });
       return;
     }
 
@@ -145,11 +147,11 @@ export default function Home() {
     });
 
     if (error) {
-      setAusenciaMessage("Error: " + error.message);
+      setAusenciaMessage({ key: "common.error", vars: { msg: error.message } });
       return;
     }
 
-    setAusenciaMessage("Solicitud enviada ✔");
+    setAusenciaMessage({ key: "home.msgRequestSent" });
     setAusenciaInicio("");
     setAusenciaFin("");
     setAusenciaComentario("");
@@ -177,7 +179,7 @@ export default function Home() {
       .limit(1);
 
     if (abiertos && abiertos.length > 0) {
-      setMessage("Ya tienes un fichaje abierto, ficha salida antes de volver a entrar");
+      setMessage({ key: "home.msgAlreadyOpen" });
       return;
     }
 
@@ -188,14 +190,14 @@ export default function Home() {
 
     if (error) {
       if (error.code === "23505") {
-        setMessage("Ya tienes un fichaje abierto, ficha salida antes de volver a entrar");
+        setMessage({ key: "home.msgAlreadyOpen" });
       } else {
-        setMessage("Error: " + error.message);
+        setMessage({ key: "common.error", vars: { msg: error.message } });
       }
       return;
     }
 
-    setMessage("Entrada registrada ✔");
+    setMessage({ key: "home.msgClockedIn" });
     loadEntries(user);
   }
 
@@ -210,7 +212,7 @@ export default function Home() {
       .limit(1);
 
     if (!data || data.length === 0) {
-      setMessage("No hay fichaje abierto");
+      setMessage({ key: "home.msgNoOpenEntry" });
       return;
     }
 
@@ -223,7 +225,7 @@ export default function Home() {
       })
       .eq("id", registro.id);
 
-    setMessage("Salida registrada ✔");
+    setMessage({ key: "home.msgClockedOut" });
     loadEntries(user);
   }
     async function logout() {
@@ -244,7 +246,7 @@ export default function Home() {
     gap: "10px",
   }}
 >
-  <h1>⏱ Control Horario</h1>
+  <h1>⏱ {t("common.appName")}</h1>
 
   <div
     style={{
@@ -262,7 +264,7 @@ export default function Home() {
         cursor: "pointer",
       }}
     >
-      🏠 Inicio
+      {t("common.home")}
     </button>
 
     {(role === "admin" || role === "manager") && (
@@ -290,15 +292,15 @@ export default function Home() {
         cursor: "pointer",
       }}
     >
-      🚪 Cerrar sesión
+      {t("common.logout")}
     </button>
   </div>
 </div>
 
       {user ? (
         <>
-          <p>Usuario: {user.email}</p>
-          <p>Rol: {role}</p>
+          <p>{t("home.user", { email: user.email })}</p>
+          <p>{t("home.role", { role: role ? t("roles." + role) : "" })}</p>
           <p>ID: {user?.id}</p>
           {/* DASHBOARD */}
           <div
@@ -318,7 +320,7 @@ export default function Home() {
                 minWidth: "180px",
               }}
             >
-              <h3>Total horas</h3>
+              <h3>{t("home.totalHours")}</h3>
               <p>{totalHoras.toFixed(2)} h</p>
             </div>
 
@@ -330,7 +332,7 @@ export default function Home() {
                 minWidth: "180px",
               }}
             >
-              <h3>Fichajes</h3>
+              <h3>{t("common.clockIns")}</h3>
               <p>{entries.length}</p>
             </div>
 
@@ -342,7 +344,7 @@ export default function Home() {
                 minWidth: "180px",
               }}
             >
-              <h3>Abiertos</h3>
+              <h3>{t("common.open")}</h3>
               <p>{fichajesAbiertos}</p>
             </div>
 
@@ -354,7 +356,7 @@ export default function Home() {
                 minWidth: "180px",
               }}
             >
-              <h3>Horas hoy</h3>
+              <h3>{t("home.hoursToday")}</h3>
               <p>{horasHoy.toFixed(2)} h</p>
             </div>
 
@@ -366,7 +368,7 @@ export default function Home() {
                 minWidth: "180px",
               }}
             >
-              <h3>Horas este mes</h3>
+              <h3>{t("home.hoursMonth")}</h3>
               <p>{horasMes.toFixed(2)} h</p>
             </div>
           </div>
@@ -382,7 +384,7 @@ export default function Home() {
               cursor: "pointer",
             }}
           >
-            🟢 Fichar Entrada
+            {t("home.clockIn")}
           </button>
 
           <button
@@ -397,15 +399,15 @@ export default function Home() {
               cursor: "pointer",
             }}
           >
-            🔴 Fichar Salida
+            {t("home.clockOut")}
           </button>
 
           <h2 style={{ marginTop: 20 }}>
-            Historial
+            {t("home.history")}
           </h2>
 
           {entries.length === 0 ? (
-            <p>No hay fichajes</p>
+            <p>{t("home.noEntries")}</p>
           ) : (
             <ul>
               {entries.map((e) => {
@@ -427,33 +429,36 @@ export default function Home() {
                       borderRadius: 6,
                     }}
                   >
-                    <strong>🟢 Entrada:</strong>{" "}
+                    <strong>{t("home.entryIn")}</strong>{" "}
                     {entrada
-                      ? formatearFechaHora(e.clock_in)
+                      ? formatearFechaHora(e.clock_in, locale)
                       : "-"}
                     <br />
 
-                    <strong>🔴 Salida:</strong>{" "}
+                    <strong>{t("home.entryOut")}</strong>{" "}
                     {salida
-                      ? formatearFechaHora(e.clock_out)
-                      : "En curso"}
+                      ? formatearFechaHora(e.clock_out, locale)
+                      : t("common.inProgress")}
                     <br />
 
-                    <strong>⏱ Horas:</strong>{" "}
+                    <strong>{t("home.entryHours")}</strong>{" "}
                     {entrada && salida
                       ? horasEntre(e.clock_in, e.clock_out).toFixed(2) + " h"
-                      : "En curso"}
+                      : t("common.inProgress")}
                   </li>
                 );
               })}
             </ul>
           )}
 
-          <h2 style={{ marginTop: 30 }}>🌴 Mis ausencias</h2>
+          <h2 style={{ marginTop: 30 }}>{t("home.myAbsences")}</h2>
 
           <p>
-            Vacaciones: {diasVacacionesUsados} / {vacationDaysPerYear} días
-            usados este año ({diasVacacionesRestantes} restantes)
+            {t("home.vacationSummary", {
+              used: diasVacacionesUsados,
+              total: vacationDaysPerYear,
+              left: diasVacacionesRestantes,
+            })}
           </p>
 
           <form
@@ -468,23 +473,23 @@ export default function Home() {
             }}
           >
             <div>
-              <label>Tipo</label>
+              <label>{t("home.type")}</label>
               <br />
               <select
                 value={tipoAusencia}
                 onChange={(e) => setTipoAusencia(e.target.value)}
                 style={{ padding: "8px", borderRadius: "6px", border: "1px solid #ccc" }}
               >
-                {Object.entries(TIPOS_AUSENCIA).map(([valor, etiqueta]) => (
+                {TIPOS_AUSENCIA.map((valor) => (
                   <option key={valor} value={valor}>
-                    {etiqueta}
+                    {t("absenceTypes." + valor)}
                   </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label>Desde</label>
+              <label>{t("common.from")}</label>
               <br />
               <input
                 type="date"
@@ -494,7 +499,7 @@ export default function Home() {
             </div>
 
             <div>
-              <label>Hasta</label>
+              <label>{t("common.to")}</label>
               <br />
               <input
                 type="date"
@@ -504,7 +509,7 @@ export default function Home() {
             </div>
 
             <div>
-              <label>Comentario (opcional)</label>
+              <label>{t("home.comment")}</label>
               <br />
               <input
                 type="text"
@@ -514,17 +519,17 @@ export default function Home() {
               />
             </div>
 
-            <button type="submit">Solicitar</button>
+            <button type="submit">{t("home.request")}</button>
           </form>
 
-          {ausenciaMessage && <p>{ausenciaMessage}</p>}
+          {ausenciaMessage && <p>{t(ausenciaMessage)}</p>}
 
           {ausencias.length === 0 ? (
-            <p>No has solicitado ninguna ausencia</p>
+            <p>{t("home.noAbsences")}</p>
           ) : (
             <ul>
               {ausencias.map((a) => {
-                const estado = ESTADOS_AUSENCIA[a.status];
+                
                 return (
                   <li
                     key={a.id}
@@ -535,12 +540,12 @@ export default function Home() {
                       borderRadius: 6,
                     }}
                   >
-                    <strong>{TIPOS_AUSENCIA[a.type]}</strong> —{" "}
-                    {formatearFechaCalendario(a.start_date)} →{" "}
-                    {formatearFechaCalendario(a.end_date)} (
-                    {diasLaborables(a.start_date, a.end_date)} días)
+                    <strong>{t("absenceTypes." + a.type)}</strong> —{" "}
+                    {formatearFechaCalendario(a.start_date, locale)} →{" "}
+                    {formatearFechaCalendario(a.end_date, locale)} (
+                    {t("common.days", { n: diasLaborables(a.start_date, a.end_date) })})
                     <br />
-                    {estado.emoji} {estado.label}
+                    {EMOJI_ESTADO[a.status]} {t("absenceStatus." + a.status)}
                     {a.comment && (
                       <>
                         <br />
@@ -554,10 +559,10 @@ export default function Home() {
           )}
         </>
       ) : (
-        <p>No has iniciado sesión</p>
+        <p>{t("home.notLoggedIn")}</p>
       )}
 
-      <p>{message}</p>
+      <p>{t(message)}</p>
     </div>
   );
 }

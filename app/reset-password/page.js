@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
+import { useT } from "../../lib/i18n";
 
 export default function ResetPassword() {
+  const { t } = useT();
   const [ready, setReady] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -40,7 +42,7 @@ export default function ResetPassword() {
     setMessage("");
 
     if (!email || !codigo) {
-      setMessage("Indica tu email y el código recibido");
+      setMessage({ key: "reset.msgEmailAndCode" });
       return;
     }
 
@@ -55,7 +57,7 @@ export default function ResetPassword() {
     setVerificando(false);
 
     if (error) {
-      setMessage("Error: " + error.message);
+      setMessage({ key: "common.error", vars: { msg: error.message } });
       return;
     }
 
@@ -64,23 +66,23 @@ export default function ResetPassword() {
 
   async function actualizarPassword() {
     if (password.length < 6) {
-      setMessage("La contraseña debe tener al menos 6 caracteres");
+      setMessage({ key: "reset.msgMinLength" });
       return;
     }
 
     if (password !== confirm) {
-      setMessage("Las contraseñas no coinciden");
+      setMessage({ key: "reset.msgMismatch" });
       return;
     }
 
     const { error } = await supabase.auth.updateUser({ password });
 
     if (error) {
-      setMessage("Error: " + error.message);
+      setMessage({ key: "common.error", vars: { msg: error.message } });
       return;
     }
 
-    setMessage("Contraseña actualizada ✔ Redirigiendo al login...");
+    setMessage({ key: "reset.msgUpdated" });
     setTimeout(() => {
       window.location.href = "/login";
     }, 1500);
@@ -88,22 +90,16 @@ export default function ResetPassword() {
 
   return (
     <div style={{ padding: 20, maxWidth: 400 }}>
-      <h1>Restablecer contraseña</h1>
+      <h1>{t("reset.title")}</h1>
 
       {!ready ? (
         <>
-          <p>
-            Si el enlace del email no funciona (&ldquo;Email link is invalid
-            or has expired&rdquo;), es porque tu proveedor de correo lo abrió
-            automáticamente antes que tú (escaneo de seguridad) y ya se
-            gastó. Usa en su lugar el código de 6 dígitos que aparece en
-            ese mismo email.
-          </p>
+          <p>{t("reset.explanation")}</p>
 
           <form onSubmit={verificarCodigo}>
             <input
               type="email"
-              placeholder="Tu email"
+              placeholder={t("reset.yourEmail")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               style={{ display: "block", marginBottom: 10, width: "100%" }}
@@ -111,14 +107,14 @@ export default function ResetPassword() {
 
             <input
               type="text"
-              placeholder="Código de 6 dígitos"
+              placeholder={t("reset.code")}
               value={codigo}
               onChange={(e) => setCodigo(e.target.value)}
               style={{ display: "block", marginBottom: 10, width: "100%" }}
             />
 
             <button type="submit" disabled={verificando}>
-              {verificando ? "Verificando..." : "Verificar código"}
+              {verificando ? t("reset.verifying") : t("reset.verify")}
             </button>
           </form>
         </>
@@ -126,7 +122,7 @@ export default function ResetPassword() {
         <>
           <input
             type="password"
-            placeholder="Nueva contraseña"
+            placeholder={t("reset.newPassword")}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             style={{ display: "block", marginBottom: 10 }}
@@ -134,17 +130,17 @@ export default function ResetPassword() {
 
           <input
             type="password"
-            placeholder="Confirmar contraseña"
+            placeholder={t("reset.confirmPassword")}
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             style={{ display: "block", marginBottom: 10 }}
           />
 
-          <button onClick={actualizarPassword}>Guardar contraseña</button>
+          <button onClick={actualizarPassword}>{t("reset.savePassword")}</button>
         </>
       )}
 
-      <p>{message}</p>
+      <p>{t(message)}</p>
     </div>
   );
 }

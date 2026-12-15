@@ -12,6 +12,7 @@ import {
 import { diasLaborables } from "../../../../lib/absences";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { useT } from "../../../../lib/i18n";
 
 const cardStyle = {
   border: "1px solid #ddd",
@@ -23,6 +24,7 @@ const cardStyle = {
 };
 
 export default function HistorialEmpleado() {
+  const { t, locale } = useT();
   const { id } = useParams();
 
   const [entries, setEntries] = useState([]);
@@ -198,7 +200,7 @@ entries.forEach((e) => {
 
   doc.setFontSize(18);
   doc.text(
-    "Historial de Empleado",
+    t("employee.pdfTitle"),
     14,
     20
   );
@@ -206,19 +208,22 @@ entries.forEach((e) => {
   doc.setFontSize(12);
 
   doc.text(
-    `Empleado: ${employee.employee_id} - ${employee.name} ${employee.lastname}`,
+    t("employee.pdfEmployee", {
+      id: employee.employee_id,
+      name: `${employee.name} ${employee.lastname}`,
+    }),
     14,
     35
   );
 
   doc.text(
-    `Departamento: ${employee.department}`,
+    t("employee.pdfDepartment", { dept: employee.department }),
     14,
     45
   );
 
   doc.text(
-    `Horas totales: ${totalHoras.toFixed(2)} h`,
+    t("employee.pdfTotalHours", { hours: totalHoras.toFixed(2) }),
     14,
     55
   );
@@ -227,18 +232,18 @@ entries.forEach((e) => {
     startY: 65,
     head: [
       [
-        "Fecha",
-        "Entrada",
-        "Salida",
-        "Horas",
+        t("employee.pdfDate"),
+        t("employee.in"),
+        t("employee.out"),
+        t("common.hours"),
       ],
     ],
     body: entriesFiltrados.map((e) => [
-      formatearFecha(e.clock_in),
-      formatearHora(e.clock_in),
+      formatearFecha(e.clock_in, locale),
+      formatearHora(e.clock_in, locale),
       e.clock_out
-        ? formatearHora(e.clock_out)
-        : "Abierto",
+        ? formatearHora(e.clock_out, locale)
+        : t("common.openEntry"),
       calcularHoras(
         e.clock_in,
         e.clock_out
@@ -247,7 +252,7 @@ entries.forEach((e) => {
   });
 
   doc.save(
-    `${employee.employee_id}_historial.pdf`
+    `${employee.employee_id}_${t("employee.pdfFileSuffix")}.pdf`
   );
 }
 async function guardarCambios(entryId) {
@@ -255,7 +260,7 @@ async function guardarCambios(entryId) {
     editClockOut &&
     new Date(editClockOut) <= new Date(editClockIn)
   ) {
-    alert("La salida debe ser posterior a la entrada");
+    alert(t("employee.msgOutAfterIn"));
     return;
   }
 
@@ -307,9 +312,9 @@ async function guardarCambios(entryId) {
   }}
   
 >
-  ⬅ Volver al panel
+  {t("common.backToPanel")}
 </button>
-   <h1>📋 Historial empleado</h1>
+   <h1>{t("employee.title")}</h1>
 
 {employee && (
   <>
@@ -319,7 +324,7 @@ async function guardarCambios(entryId) {
     </h2>
 
     <p>
-      Departamento: {employee.department}
+      {t("common.department")}: {employee.department}
     </p>
     <button
   onClick={exportarPDF}
@@ -330,7 +335,7 @@ async function guardarCambios(entryId) {
     marginBottom: "20px",
   }}
 >
-  📄 Exportar PDF
+  {t("admin.exportPdf")}
 </button>
     <div
   style={{
@@ -342,24 +347,27 @@ async function guardarCambios(entryId) {
   }}
 >
   <p>
-    <strong>Fichajes:</strong>
+    <strong>{t("common.clockIns")}:</strong>
 {" "}
 {entriesFiltrados.length}
   </p>
 
   <p>
-    <strong>Horas totales:</strong>{" "}
+    <strong>{t("employee.totalHours")}</strong>{" "}
     {totalHoras.toFixed(2)} h
   </p>
 
   <p>
-    <strong>Promedio:</strong>{" "}
-    {promedio.toFixed(2)} h/día
+    <strong>{t("employee.average")}</strong>{" "}
+    {promedio.toFixed(2)} {t("employee.perDay")}
   </p>
 
   <p>
-    <strong>Vacaciones:</strong> {diasVacacionesUsados} /{" "}
-    {vacationDaysPerYear} días usados este año
+    <strong>{t("employee.vacation")}</strong>{" "}
+    {t("employee.vacationUsed", {
+      used: diasVacacionesUsados,
+      total: vacationDaysPerYear,
+    })}
   </p>
 </div>
   </>
@@ -376,7 +384,7 @@ async function guardarCambios(entryId) {
   }}
 >
   <div>
-    <label>Desde</label>
+    <label>{t("common.from")}</label>
     <br />
     <input
       type="date"
@@ -388,7 +396,7 @@ async function guardarCambios(entryId) {
   </div>
 
   <div>
-    <label>Hasta</label>
+    <label>{t("common.to")}</label>
     <br />
     <input
       type="date"
@@ -405,7 +413,7 @@ async function guardarCambios(entryId) {
       setFechaFin("");
     }}
   >
-    Limpiar filtros
+    {t("employee.clearFilters")}
   </button>
 </div>
 <h2
@@ -414,7 +422,7 @@ async function guardarCambios(entryId) {
     marginBottom: "15px",
   }}
 >
-  📅 Resumen mensual
+  {t("employee.monthlySummary")}
 </h2>
 
 {Object.entries(resumenMensual)
@@ -430,7 +438,7 @@ async function guardarCambios(entryId) {
       <strong>
   {new Date(
     mes + "-01"
-  ).toLocaleDateString("es-ES", {
+  ).toLocaleDateString(locale, {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
@@ -447,7 +455,7 @@ async function guardarCambios(entryId) {
 <p>
   📋 <strong>
     {datos.fichajes}
-  </strong> fichajes
+  </strong> {t("employee.clockInsCount")}
 </p>
     </div>
   ))}
@@ -459,24 +467,24 @@ async function guardarCambios(entryId) {
           style={cardStyle}
         >
           <p>
-  <strong>Fecha:</strong>{" "}
-  {formatearFecha(e.clock_in)}
+  <strong>{t("employee.date")}</strong>{" "}
+  {formatearFecha(e.clock_in, locale)}
 </p>
 
 <p>
-  <strong>Entrada:</strong>{" "}
-  {formatearHora(e.clock_in)}
+  <strong>{t("employee.in")}:</strong>{" "}
+  {formatearHora(e.clock_in, locale)}
 </p>
 
 <p>
-  <strong>Salida:</strong>{" "}
+  <strong>{t("employee.out")}:</strong>{" "}
   {e.clock_out
-    ? formatearHora(e.clock_out)
-    : "Abierto"}
+    ? formatearHora(e.clock_out, locale)
+    : t("common.openEntry")}
 </p>
 
 <p>
-  <strong>Horas:</strong>{" "}
+  <strong>{t("common.hours")}:</strong>{" "}
   {calcularHoras(
     e.clock_in,
     e.clock_out
@@ -491,7 +499,7 @@ async function guardarCambios(entryId) {
       borderRadius: "8px",
     }}
   >
-    <p>Entrada</p>
+    <p>{t("employee.in")}</p>
 
     <input
       type="datetime-local"
@@ -508,7 +516,7 @@ async function guardarCambios(entryId) {
         marginTop: "10px",
       }}
     >
-      Salida
+      {t("employee.out")}
     </p>
 
     <input
@@ -533,7 +541,7 @@ async function guardarCambios(entryId) {
           guardarCambios(e.id)
         }
       >
-        💾 Guardar
+        {t("common.save")}
       </button>
 
       <button
@@ -541,7 +549,7 @@ async function guardarCambios(entryId) {
           setEditingId(null)
         }
       >
-        ❌ Cancelar
+        {t("common.cancel")}
       </button>
     </div>
   </div>
@@ -567,7 +575,7 @@ async function guardarCambios(entryId) {
     cursor: "pointer",
   }}
 >
-  ✏️ Editar
+  {t("employee.edit")}
 </button>
 
 {auditoria[e.id]?.length > 0 && (
@@ -587,9 +595,9 @@ async function guardarCambios(entryId) {
         color: "#555",
       }}
     >
-      🕓 {auditoria[e.id].length} cambio
-      {auditoria[e.id].length === 1 ? "" : "s"} registrado
-      {auditoria[e.id].length === 1 ? "" : "s"}
+      {auditoria[e.id].length === 1
+        ? t("employee.changesOne")
+        : t("employee.changesMany", { n: auditoria[e.id].length })}
       {auditoriaAbierta === e.id ? " ▲" : " ▼"}
     </button>
 
@@ -618,27 +626,27 @@ async function guardarCambios(entryId) {
                 {a.editor
                   ? `${a.editor.name || ""} ${a.editor.lastname || ""}`.trim() ||
                     a.editor.email
-                  : "Usuario desconocido"}
+                  : t("employee.unknownUser")}
               </strong>{" "}
-              — {formatearFechaHora(a.edited_at)}
+              — {formatearFechaHora(a.edited_at, locale)}
             </p>
             {a.old_clock_in !== a.new_clock_in && (
               <p>
-                Entrada: {formatearFechaHora(a.old_clock_in)}
+                {t("employee.in")}: {formatearFechaHora(a.old_clock_in, locale)}
                 {" → "}
-                {formatearFechaHora(a.new_clock_in)}
+                {formatearFechaHora(a.new_clock_in, locale)}
               </p>
             )}
             {a.old_clock_out !== a.new_clock_out && (
               <p>
-                Salida:{" "}
+                {t("employee.out")}:{" "}
                 {a.old_clock_out
-                  ? formatearFechaHora(a.old_clock_out)
-                  : "(abierto)"}
+                  ? formatearFechaHora(a.old_clock_out, locale)
+                  : t("employee.openParen")}
                 {" → "}
                 {a.new_clock_out
-                  ? formatearFechaHora(a.new_clock_out)
-                  : "(abierto)"}
+                  ? formatearFechaHora(a.new_clock_out, locale)
+                  : t("employee.openParen")}
               </p>
             )}
           </div>

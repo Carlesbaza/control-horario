@@ -5,9 +5,9 @@ import { supabase } from "../../../lib/supabase";
 import {
   diasLaborables,
   formatearFechaCalendario,
-  TIPOS_AUSENCIA,
-  ESTADOS_AUSENCIA,
+  EMOJI_ESTADO,
 } from "../../../lib/absences";
+import { useT } from "../../../lib/i18n";
 
 const cardStyle = {
   border: "1px solid #ddd",
@@ -18,6 +18,7 @@ const cardStyle = {
 };
 
 export default function AusenciasPage() {
+  const { t, locale } = useT();
   const [loading, setLoading] = useState(true);
   const [ausencias, setAusencias] = useState([]);
   const [soloPendientes, setSoloPendientes] = useState(true);
@@ -93,7 +94,7 @@ export default function AusenciasPage() {
       .eq("id", id);
 
     if (error) {
-      setMessage("Error: " + error.message);
+      setMessage({ key: "common.error", vars: { msg: error.message } });
       return;
     }
 
@@ -101,7 +102,7 @@ export default function AusenciasPage() {
   }
 
   if (loading) {
-    return <div style={{ padding: 20 }}>Cargando...</div>;
+    return <div style={{ padding: 20 }}>{t("common.loading")}</div>;
   }
 
   const visibles = soloPendientes
@@ -120,10 +121,10 @@ export default function AusenciasPage() {
           cursor: "pointer",
         }}
       >
-        ⬅ Volver al panel
+        {t("common.backToPanel")}
       </button>
 
-      <h1 style={{ marginBottom: "20px" }}>🌴 Solicitudes de ausencia</h1>
+      <h1 style={{ marginBottom: "20px" }}>{t("absencesAdmin.title")}</h1>
 
       <label style={{ display: "block", marginBottom: "20px" }}>
         <input
@@ -131,32 +132,31 @@ export default function AusenciasPage() {
           checked={soloPendientes}
           onChange={(e) => setSoloPendientes(e.target.checked)}
         />{" "}
-        Mostrar solo pendientes
+        {t("absencesAdmin.onlyPending")}
       </label>
 
-      {message && <p>{message}</p>}
+      {message && <p>{t(message)}</p>}
 
       {visibles.length === 0 ? (
-        <p>No hay solicitudes{soloPendientes ? " pendientes" : ""}.</p>
+        <p>{soloPendientes ? t("absencesAdmin.nonePending") : t("absencesAdmin.none")}</p>
       ) : (
         visibles.map((a) => {
-          const estado = ESTADOS_AUSENCIA[a.status];
           return (
             <div key={a.id} style={cardStyle}>
               <p>
                 <strong>
                   {a.solicitante
                     ? `${a.solicitante.employee_id ? a.solicitante.employee_id + " · " : ""}${a.solicitante.name} ${a.solicitante.lastname}`
-                    : "Empleado"}
+                    : t("absencesAdmin.employee")}
                 </strong>{" "}
                 {a.solicitante?.email && `(${a.solicitante.email})`}
               </p>
 
               <p>
-                {TIPOS_AUSENCIA[a.type]} —{" "}
-                {formatearFechaCalendario(a.start_date)} →{" "}
-                {formatearFechaCalendario(a.end_date)} (
-                {diasLaborables(a.start_date, a.end_date)} días)
+                {t("absenceTypes." + a.type)} —{" "}
+                {formatearFechaCalendario(a.start_date, locale)} →{" "}
+                {formatearFechaCalendario(a.end_date, locale)} (
+                {t("common.days", { n: diasLaborables(a.start_date, a.end_date) })})
               </p>
 
               {a.comment && (
@@ -166,16 +166,16 @@ export default function AusenciasPage() {
               )}
 
               <p>
-                {estado.emoji} {estado.label}
+                {EMOJI_ESTADO[a.status]} {t("absenceStatus." + a.status)}
               </p>
 
               {a.status === "pending" && (
                 <div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
                   <button onClick={() => revisar(a.id, "approved")}>
-                    ✅ Aprobar
+                    {t("absencesAdmin.approve")}
                   </button>
                   <button onClick={() => revisar(a.id, "rejected")}>
-                    ❌ Rechazar
+                    {t("absencesAdmin.reject")}
                   </button>
                 </div>
               )}

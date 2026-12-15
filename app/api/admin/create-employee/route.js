@@ -8,6 +8,7 @@ export async function POST(request) {
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     return Response.json(
       {
+        code: "not_configured",
         error:
           "Falta configurar SUPABASE_SERVICE_ROLE_KEY en las variables de entorno del servidor",
       },
@@ -19,7 +20,7 @@ export async function POST(request) {
   const token = authHeader.replace("Bearer ", "");
 
   if (!token) {
-    return Response.json({ error: "No autenticado" }, { status: 401 });
+    return Response.json({ code: "not_authenticated", error: "No autenticado" }, { status: 401 });
   }
 
   const callerClient = createClient(supabaseUrl, anonKey, {
@@ -30,7 +31,7 @@ export async function POST(request) {
     await callerClient.auth.getUser();
 
   if (callerError || !callerData?.user) {
-    return Response.json({ error: "No autenticado" }, { status: 401 });
+    return Response.json({ code: "not_authenticated", error: "No autenticado" }, { status: 401 });
   }
 
   const { data: callerProfile } = await callerClient
@@ -41,7 +42,7 @@ export async function POST(request) {
 
   if (!callerProfile || callerProfile.role !== "admin") {
     return Response.json(
-      { error: "Solo un admin puede crear empleados" },
+      { code: "admin_only", error: "Solo un admin puede crear empleados" },
       { status: 403 }
     );
   }
@@ -60,7 +61,7 @@ export async function POST(request) {
 
   if (!email || !password) {
     return Response.json(
-      { error: "Email y contraseña son obligatorios" },
+      { code: "missing_fields", error: "Email y contraseña son obligatorios" },
       { status: 400 }
     );
   }

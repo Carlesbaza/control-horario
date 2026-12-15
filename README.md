@@ -3,7 +3,11 @@
 Web app for companies to track when employees clock in and out, manage vacation
 and absence requests, and export reports to Excel and PDF.
 
-**Live demo:** https://control-horario-carles4.vercel.app
+**Live demo:** https://control-horario-carles4.vercel.app/login?lang=en
+
+The app is **bilingual (English / Spanish)**. It picks the language from your
+browser and you can switch at any time with the **ES / EN** button in the
+bottom-right corner.
 
 ## Features
 
@@ -21,6 +25,11 @@ and absence requests, and export reports to Excel and PDF.
 - Approve or reject absence requests
 - Create new employees and assign roles (employee, manager, admin)
 - Export reports to **Excel** and **PDF**
+
+**Bilingual interface**
+- English and Spanish, including Excel/PDF exports, dates and error messages
+- Language is detected from the browser, can be forced with `?lang=en`, and the user's choice is remembered
+- All texts live in one file (`lib/translations.js`), so adding a language is easy
 
 **Security and privacy**
 - Login and password reset
