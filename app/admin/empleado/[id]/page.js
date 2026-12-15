@@ -13,6 +13,7 @@ import { diasLaborables } from "../../../../lib/absences";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useT } from "../../../../lib/i18n";
+import { useIsDemo, demoProps } from "../../../../lib/demo";
 
 const cardStyle = {
   border: "1px solid #ddd",
@@ -25,6 +26,7 @@ const cardStyle = {
 
 export default function HistorialEmpleado() {
   const { t, locale } = useT();
+  const isDemo = useIsDemo();
   const { id } = useParams();
 
   const [entries, setEntries] = useState([]);
@@ -555,6 +557,7 @@ async function guardarCambios(entryId) {
   </div>
 )}
 <button
+  {...demoProps(isDemo, t)}
   onClick={() => {
     setEditingId(e.id);
 

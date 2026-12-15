@@ -8,6 +8,7 @@ import {
   EMOJI_ESTADO,
 } from "../../../lib/absences";
 import { useT } from "../../../lib/i18n";
+import { useIsDemo, demoProps } from "../../../lib/demo";
 
 const cardStyle = {
   border: "1px solid #ddd",
@@ -19,6 +20,7 @@ const cardStyle = {
 
 export default function AusenciasPage() {
   const { t, locale } = useT();
+  const isDemo = useIsDemo();
   const [loading, setLoading] = useState(true);
   const [ausencias, setAusencias] = useState([]);
   const [soloPendientes, setSoloPendientes] = useState(true);
@@ -171,10 +173,10 @@ export default function AusenciasPage() {
 
               {a.status === "pending" && (
                 <div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
-                  <button onClick={() => revisar(a.id, "approved")}>
+                  <button onClick={() => revisar(a.id, "approved")} {...demoProps(isDemo, t)}>
                     {t("absencesAdmin.approve")}
                   </button>
-                  <button onClick={() => revisar(a.id, "rejected")}>
+                  <button onClick={() => revisar(a.id, "rejected")} {...demoProps(isDemo, t)}>
                     {t("absencesAdmin.reject")}
                   </button>
                 </div>

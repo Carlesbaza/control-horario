@@ -10,9 +10,11 @@ import {
   EMOJI_ESTADO,
 } from "../lib/absences";
 import { useT } from "../lib/i18n";
+import { useIsDemo, demoProps } from "../lib/demo";
 
 export default function Home() {
   const { t, locale } = useT();
+  const isDemo = useIsDemo();
   const [user, setUser] = useState(null);
   const [message, setMessage] = useState("");
   const [entries, setEntries] = useState([]);
@@ -375,6 +377,7 @@ export default function Home() {
 
           <button
             onClick={ficharEntrada}
+            {...demoProps(isDemo, t)}
             style={{
               padding: "10px 16px",
               borderRadius: "6px",
@@ -389,6 +392,7 @@ export default function Home() {
 
           <button
             onClick={ficharSalida}
+            {...demoProps(isDemo, t)}
             style={{
               marginLeft: 10,
               padding: "10px 16px",
@@ -519,7 +523,9 @@ export default function Home() {
               />
             </div>
 
-            <button type="submit">{t("home.request")}</button>
+            <button type="submit" {...demoProps(isDemo, t)}>
+              {t("home.request")}
+            </button>
           </form>
 
           {ausenciaMessage && <p>{t(ausenciaMessage)}</p>}

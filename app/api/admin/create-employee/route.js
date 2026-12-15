@@ -36,9 +36,16 @@ export async function POST(request) {
 
   const { data: callerProfile } = await callerClient
     .from("profiles")
-    .select("role")
+    .select("role, demo")
     .eq("id", callerData.user.id)
     .single();
+
+  if (callerProfile?.demo) {
+    return Response.json(
+      { code: "demo_read_only", error: "La cuenta demo es de solo lectura" },
+      { status: 403 }
+    );
+  }
 
   if (!callerProfile || callerProfile.role !== "admin") {
     return Response.json(

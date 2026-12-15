@@ -7,9 +7,11 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { useT } from "../../lib/i18n";
+import { useIsDemo, demoProps } from "../../lib/demo";
 
 export default function AdminPage() {
   const { t } = useT();
+  const isDemo = useIsDemo();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -344,6 +346,7 @@ const posiblesManagers = users.filter(
 
   {miRol === "admin" && (
     <button
+      {...demoProps(isDemo, t)}
       onClick={() => {
         setShowNewEmployee((v) => !v);
         setCreateMessage("");
@@ -639,6 +642,7 @@ const posiblesManagers = users.filter(
       <select
         value={u.role}
         onChange={(e) => cambiarRol(u.id, e.target.value)}
+        {...demoProps(isDemo, t)}
         style={{ padding: "6px", borderRadius: "6px", border: "1px solid #ccc" }}
       >
         <option value="employee">{t("roles.employee")}</option>
@@ -652,6 +656,7 @@ const posiblesManagers = users.filter(
       <select
         value={u.manager_id || ""}
         onChange={(e) => asignarManager(u.id, e.target.value)}
+        {...demoProps(isDemo, t)}
         style={{ padding: "6px", borderRadius: "6px", border: "1px solid #ccc" }}
       >
         <option value="">{t("admin.noManager")}</option>
