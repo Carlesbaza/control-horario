@@ -143,3 +143,37 @@ where email in (
   'sofia.ruiz@example.com',
   'daniel.wright@example.com'
 );
+
+-- ---------- Bloquear contraseña y correo de las cuentas demo ----------
+-- La contraseña de la demo es pública (está en el README). Este trigger
+-- impide que alguien la cambie (o cambie el correo) y deje fuera a los demás.
+-- Para cambiarla a propósito: desde el SQL Editor,
+--   alter table auth.users disable trigger trg_lock_demo_credentials;
+--   ... cambiar la contraseña desde Authentication > Users ...
+--   alter table auth.users enable trigger trg_lock_demo_credentials;
+create or replace function public.lock_demo_credentials()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if exists (select 1 from public.profiles where id = old.id and demo) then
+    new.encrypted_password := old.encrypted_password;
+    new.email := old.email;
+    new.email_change := old.email_change;
+    new.email_change_token_new := old.email_change_token_new;
+    new.email_change_token_current := old.email_change_token_current;
+    new.phone := old.phone;
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.lock_demo_credentials() from public, anon, authenticated;
+
+drop trigger if exists trg_lock_demo_credentials on auth.users;
+create trigger trg_lock_demo_credentials
+  before update on auth.users
+  for each row
+  execute function public.lock_demo_credentials();
