@@ -3,11 +3,35 @@
 Web app for companies to track when employees clock in and out, manage vacation
 and absence requests, and export reports to Excel and PDF.
 
-**Live demo:** https://control-horario-carles4.vercel.app/login?lang=en
+## Try the live demo
+
+**👉 https://control-horario-flame-six.vercel.app/login?lang=en**
+
+| Email | Password |
+|---|---|
+| `demo@example.com` | `demo1234` |
+
+The demo account is a **read-only admin**: you can browse the whole admin
+dashboard, employee histories and time-off requests, and export to Excel/PDF,
+but create and edit actions are disabled. **All demo data is fictional.**
 
 The app is **bilingual (English / Spanish)**. It picks the language from your
 browser and you can switch at any time with the **ES / EN** button in the
 bottom-right corner.
+
+## Screenshots
+
+| Admin dashboard | Employee history |
+|---|---|
+| ![Admin dashboard](docs/screenshots/admin.jpg) | ![Employee history](docs/screenshots/employee.jpg) |
+
+| Time-off requests | Audit trail of edited entries |
+|---|---|
+| ![Time-off requests](docs/screenshots/absences.jpg) | ![Audit trail](docs/screenshots/audit.jpg) |
+
+| Employee home (clock in / out) |
+|---|
+| ![Employee home](docs/screenshots/home.jpg) |
 
 ## Features
 
@@ -32,6 +56,7 @@ bottom-right corner.
 - All texts live in one file (`lib/translations.js`), so adding a language is easy
 
 **Security and privacy**
+- Read-only demo mode enforced in the database (Row Level Security), not just hidden buttons
 - Login and password reset
 - Role-based access: employees only see their own data
 - Database rules (Row Level Security) in Supabase protect the data on the server
@@ -51,7 +76,8 @@ bottom-right corner.
    ```bash
    npm install
    ```
-2. Create a Supabase project and run `supabase/rls_policies.sql` in the SQL editor.
+2. Create a Supabase project and run `supabase/rls_policies.sql` in the SQL editor
+   (and `supabase/demo_read_only.sql` if you want a read-only demo account).
 3. Copy `.env.example` to `.env.local` and fill in your Supabase URL and keys.
 4. Start the development server:
    ```bash
