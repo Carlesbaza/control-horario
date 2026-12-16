@@ -1,0 +1,17 @@
+# Mantiene activo el proyecto gratuito de Supabase (se pausa tras 7 días
+# sin actividad) llamando a /api/health dos veces por semana.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "17 9 * * 1,4" # lunes y jueves, 09:17 UTC
+  workflow_dispatch: # permite lanzarlo a mano desde la pestaña Actions
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call health check
+        run: |
+          curl --fail --silent --show-error --max-time 30 \
+            https://control-horario-flame-six.vercel.app/api/health
