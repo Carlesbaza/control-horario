@@ -158,7 +158,10 @@ export default function AusenciasPage() {
                 {t("absenceTypes." + a.type)} —{" "}
                 {formatearFechaCalendario(a.start_date, locale)} →{" "}
                 {formatearFechaCalendario(a.end_date, locale)} (
-                {t("common.days", { n: diasLaborables(a.start_date, a.end_date) })})
+                {(() => {
+                      const n = diasLaborables(a.start_date, a.end_date);
+                      return t(n === 1 ? "common.day" : "common.days", { n });
+                    })()})
               </p>
 
               {a.comment && (
